@@ -143,6 +143,46 @@ func TestModel(t *testing.T) {
 		})
 	})
 
+	t.Run("meeting link", func(t *testing.T) {
+		withLink := func() *store.Memory {
+			review := event(work(), "Review", "2027-01-13 09:00")
+			review.Link = "https://acme.zoom.us/j/123?pwd=secret"
+			return store.NewMemory(calendars, []calendar.Event{review, event(work(), "Focus", "2027-01-13 11:00")})
+		}
+
+		t.Run("o opens the full link of the event under the cursor", func(t *testing.T) {
+			term := openTerminal(t, withLink())
+			term.shows("↗ acme.zoom.us/j/123. o opens it.")
+
+			term.press("o").shows("Opened acme.zoom.us/j/123 in your browser.")
+
+			require.Equal(t, []string{"https://acme.zoom.us/j/123?pwd=secret"}, term.opened)
+		})
+
+		t.Run("the day view marks the events that have one", func(t *testing.T) {
+			term := openTerminal(t, withLink()).press("d")
+
+			require.Contains(t, term.line("09:00–09:30"), "↗")
+			require.NotContains(t, term.line("11:00–11:30"), "↗")
+		})
+
+		t.Run("o opens nothing when the event has none", func(t *testing.T) {
+			term := openTerminal(t, withLink()).press("j")
+			term.shows("No meeting link")
+
+			term.press("o").shows("Focus has no meeting link that termcal knows.")
+
+			require.Empty(t, term.opened)
+		})
+
+		t.Run("tells when the browser does not open", func(t *testing.T) {
+			term := openTerminal(t, withLink())
+			term.browserProblem = errors.New("no browser")
+
+			term.press("o").shows("The browser did not open: no browser")
+		})
+	})
+
 	t.Run("calendars", func(t *testing.T) {
 		t.Run("a hidden calendar hides its events, and stays hidden on the next start", func(t *testing.T) {
 			hidden := &hiddenCalendars{}
@@ -412,6 +452,13 @@ func TestModel(t *testing.T) {
 				}
 			})
 		}
+
+		t.Run("the last line has room for all keys at 120 columns", func(t *testing.T) {
+			term := openTerminal(t, store.NewMemory(calendars, nil))
+
+			term.shows("space mark", "o link", "[ ] week", "d day view")
+			term.press("d").shows("w week view")
+		})
 
 		t.Run("a terminal that is too small says so", func(t *testing.T) {
 			openTerminalWith(t, store.NewMemory(calendars, nil), &hiddenCalendars{}, 40, 10).shows("60 × 16")

@@ -25,7 +25,7 @@ func openScreen(open func(context.Context, *cli.Command) (source, error)) cli.Ac
 		if err != nil {
 			return err
 		}
-		model := ui.New(ctx, from.store, from.hidden, from.label, time.Now)
+		model := ui.New(ctx, from.store, from.hidden, from.label, time.Now, openBrowser)
 		_, err = tea.NewProgram(model, tea.WithAltScreen(), tea.WithContext(ctx)).Run()
 		if errors.Is(err, tea.ErrInterrupted) || ctx.Err() != nil {
 			return nil

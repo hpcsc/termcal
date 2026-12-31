@@ -46,6 +46,11 @@ type deleteEnded struct {
 	err error
 }
 
+type linkOpened struct {
+	link string
+	err  error
+}
+
 type note struct {
 	text   string
 	colour string
@@ -63,6 +68,7 @@ type Model struct {
 	hidden HiddenCalendars
 	source Source
 	now    func() time.Time
+	browse func(address string) error
 
 	width, height int
 	agenda        agenda
@@ -83,8 +89,10 @@ type Model struct {
 	deletedEvents int
 }
 
-func New(ctx context.Context, store calendar.Store, hidden HiddenCalendars, source Source, now func() time.Time) *Model {
-	m := &Model{ctx: ctx, store: store, hidden: hidden, source: source, now: now, day: calendar.DayOf(now())}
+// New uses browse to show an address in the browser of the user.
+func New(ctx context.Context, store calendar.Store, hidden HiddenCalendars, source Source, now func() time.Time,
+	browse func(address string) error) *Model {
+	m := &Model{ctx: ctx, store: store, hidden: hidden, source: source, now: now, browse: browse, day: calendar.DayOf(now())}
 	m.agenda.hidden, m.agenda.marks = map[string]bool{}, map[string]calendar.Event{}
 	ids, err := hidden.Load()
 	if err != nil {
@@ -111,6 +119,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		msg.dialog.show(msg)
 	case deleted:
 		return m, m.countDeletion(msg)
+	case linkOpened:
+		m.sayOpened(msg)
 	case deleteEnded:
 		return m, m.endDelete(msg.err)
 	case tea.KeyMsg:
@@ -132,7 +142,7 @@ func (m *Model) View() string {
 		side = 28
 	}
 	if m.height >= 30 {
-		detail = 6
+		detail = 7
 	}
 	main := rect{side, 1, m.width - side, m.height - 3 - detail}
 	selected := eventPanel{agenda: &m.agenda, event: m.selected()}
@@ -237,7 +247,7 @@ func (m *Model) drawKeys(c *canvas) {
 	if m.dayView {
 		other = keyHint{"w", "week view"}
 	}
-	keys := keyLine{{"space", "mark"}, {"A", "day"}, {"R", "instances"}, {"x", "delete"}, {"c", "calendars"}, {"?", "keys"},
+	keys := keyLine{{"space", "mark"}, {"A", "day"}, {"R", "instances"}, {"x", "delete"}, {"o", "link"}, {"c", "calendars"}, {"?", "keys"},
 		{"h l", "day"}, {"j k", "event"}, {"[ ]", "week"}, other}
 	if m.calendarFocus {
 		keys = keyLine{{"space", "show or hide"}, {"j k", "move"}, {"esc", "back to the events"}, {"?", "keys"}}
@@ -311,6 +321,8 @@ func (m *Model) pressEvents(key string) tea.Cmd {
 		m.markDay()
 	case "R":
 		return m.openRange()
+	case "o":
+		return m.openLink()
 	case "u":
 		n := len(m.agenda.marks)
 		clear(m.agenda.marks)
@@ -319,6 +331,27 @@ func (m *Model) pressEvents(key string) tea.Cmd {
 		m.confirm()
 	}
 	return nil
+}
+
+func (m *Model) openLink() tea.Cmd {
+	e := m.selected()
+	if e == nil {
+		return nil
+	}
+	if e.Link == "" {
+		m.say(e.Title+" has no meeting link that termcal knows.", yellow)
+		return nil
+	}
+	link := e.Link
+	return func() tea.Msg { return linkOpened{link: link, err: m.browse(link)} }
+}
+
+func (m *Model) sayOpened(result linkOpened) {
+	if result.err != nil {
+		m.say("The browser did not open: "+result.err.Error(), red)
+		return
+	}
+	m.say("Opened "+shortLink(result.link)+" in your browser.", green)
 }
 
 func (m *Model) markEvent() {

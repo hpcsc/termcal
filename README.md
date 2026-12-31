@@ -38,6 +38,11 @@ To install a newer version later, run `termcal update`.
 To use Google Calendar without the macOS Calendar app, follow [docs/google.md](docs/google.md). You need an OAuth client
 in Google Cloud for it.
 
+### Join a meeting
+
+Go to the event and press `o`. termcal opens the link of Google Meet, Zoom, Microsoft Teams or Webex in your browser. An
+event with a link has the sign `↗`.
+
 ### Delete a recurring event between two dates
 
 1. Go to one instance of the event: `h` and `l` change the day, `j` and `k` change the event, and `[` and `]` change

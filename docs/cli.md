@@ -56,6 +56,7 @@ termcal logout <email>         # remove the sign-in of a Google account from thi
 | `R` | Mark the instances of a recurring event between two dates |
 | `u` | Take all marks away |
 | `x` | Show the marked events, then `y` deletes them. With the source `google`, `e` selects if the guests get an email |
+| `o` | Open the meeting link of the event in the browser |
 | `r` | Read the calendars again |
 | `?` `q` | All keys, and quit |
 
@@ -64,6 +65,9 @@ A delete removes only the marked instances of a recurring event. There is no und
 termcal has two sources of calendars. The default is the macOS Calendar app. The source `google` reads your Google
 accounts directly, and [google.md](google.md) tells how to set it up. The variable `TERMCAL_SOURCE` changes the
 default.
+
+`o` opens links of Google Meet, Zoom, Microsoft Teams and Webex. termcal takes the first link to join a meeting from the
+fields of the event, and it never opens a different link. An event with a link has the sign `↗`.
 
 With the macOS Calendar app, macOS sends a change to Google or to a different service at its next sync. In the same
 way, termcal shows a new Google event only after macOS gets it. termcal cannot choose whether the service notifies the

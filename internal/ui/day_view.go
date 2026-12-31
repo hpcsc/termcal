@@ -54,7 +54,10 @@ func (v dayView) drawEvent(c *canvas, r rect, e calendar.Event, selected bool) {
 		when, title = style{fg: pink, bold: true}, style{fg: pink, bold: true}
 	}
 	c.put(r.x+5, r.y, timeOf(e), when)
-	c.put(r.x+18, r.y, cut(e.Title, r.w-46), title)
+	c.put(r.x+18, r.y, cut(e.Title, r.w-48), title)
+	if e.Link != "" {
+		c.put(right-28, r.y, "↗", style{fg: cyan})
+	}
 	if e.Recurring() {
 		c.put(right-26, r.y, "↻", style{fg: dim})
 	}

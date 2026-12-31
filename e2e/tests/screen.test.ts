@@ -1,3 +1,5 @@
+import { chmodSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { openCli, runCli, scratchDir } from '../testUtils'
 
@@ -14,6 +16,27 @@ describe('the calendar screen', () => {
 
     await session.press('q')
     await session.waitForText('EXIT:0')
+  })
+
+  it('opens the meeting link in the browser', async () => {
+    const dir = scratchDir()
+    for (const browser of ['open', 'xdg-open']) {
+      writeFileSync(join(dir, browser), `#!/bin/sh\nprintf '%s' "$1" >'${dir}/opened'\n`)
+      chmodSync(join(dir, browser), 0o755)
+    }
+    const session = await openCli(dir, ['--sample'], { ...env, PATH: `${dir}:${process.env.PATH}` })
+    await session.waitForText('Sample events')
+
+    // Only a weekday has a sample meeting, and Monday is always in this week.
+    await session.type(']')
+    for (let day = 0; day < 7 && !(await session.text()).includes('o opens it.'); day++) {
+      await session.type('h')
+      await session.waitForText('Event')
+    }
+    await session.type('o')
+
+    await session.waitForText('in your browser.')
+    expect(readFileSync(join(dir, 'opened'), 'utf8')).toMatch(/^https:\/\/meet\.google\.com\//)
   })
 
   it('deletes the marked events only after y', async () => {

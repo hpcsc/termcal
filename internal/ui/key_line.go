@@ -17,6 +17,6 @@ func (l keyLine) draw(c *canvas, x, y, width int) {
 			return
 		}
 		x = c.put(x, y, hint.keys, style{bold: true})
-		x = c.put(x+1, y, hint.text, style{fg: dim}) + 3
+		x = c.put(x+1, y, hint.text, style{fg: dim}) + 2
 	}
 }

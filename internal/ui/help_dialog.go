@@ -16,6 +16,7 @@ func (d helpDialog) draw(c *canvas) {
 		{"See", ""},
 		{"w d", "week view and day view"},
 		{"c", "calendars: space shows or hides one"},
+		{"o", "open the meeting link (↗) in the browser"},
 		{"r", "read the calendars again"},
 		{"Mark", ""},
 		{"space", "mark the event, or take the mark away"},

@@ -19,6 +19,9 @@ type terminal struct {
 	t      *testing.T
 	model  tea.Model
 	closed bool
+	opened []string
+	// browserProblem makes the browser fail.
+	browserProblem error
 }
 
 type hiddenCalendars struct {
@@ -41,7 +44,12 @@ func openTerminal(t *testing.T, store calendar.Store) *terminal {
 
 func openTerminalWith(t *testing.T, store calendar.Store, hidden ui.HiddenCalendars, width, height int) *terminal {
 	t.Helper()
-	term := &terminal{t: t, model: ui.New(context.Background(), store, hidden, ui.Source{Name: "Test calendar", FirstRun: "The first run needs your permission."}, func() time.Time { return wednesday })}
+	term := &terminal{t: t}
+	browse := func(address string) error {
+		term.opened = append(term.opened, address)
+		return term.browserProblem
+	}
+	term.model = ui.New(context.Background(), store, hidden, ui.Source{Name: "Test calendar", FirstRun: "The first run needs your permission."}, func() time.Time { return wednesday }, browse)
 	term.send(tea.WindowSizeMsg{Width: width, Height: height})
 	term.run(term.model.Init())
 	return term

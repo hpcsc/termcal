@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"time"
@@ -140,14 +138,4 @@ func googleAccounts() (*google.Accounts, error) {
 		return nil, err
 	}
 	return google.NewAccounts(secret.NewFile(filepath.Join(directory, "google-accounts.json"))), nil
-}
-
-func openBrowser(address string) error {
-	program := "xdg-open"
-	if runtime.GOOS == "darwin" {
-		program = "open"
-	}
-	command := exec.Command(program, address)
-	command.Stdout, command.Stderr = os.Stderr, os.Stderr
-	return command.Run()
 }

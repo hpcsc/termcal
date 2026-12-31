@@ -2,6 +2,7 @@ package sample
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/hpcsc/termcal/internal/calendar"
@@ -35,6 +36,7 @@ func NewStore(now time.Time) calendar.Store {
 	b.once(work, "Release check", time.Thursday, "16:30", 30, 4, "you")
 	b.once(personal, "Dinner", time.Friday, "19:30", 120, 0, "you")
 	b.allDay(leave, "Ana on leave", time.Wednesday, 3)
+	b.link("https://meet.google.com/landing", "Stand-up", "Design review", "One-to-one")
 	return store.NewMemory(b.calendars, b.events)
 }
 
@@ -68,6 +70,14 @@ func (b *builder) allDay(in, title string, weekday time.Weekday, days int) {
 	b.add(b.day(weekday), "00:00", 0, calendar.Event{CalendarID: in, Title: title, Organizer: "you", AllDay: true})
 	last := &b.events[len(b.events)-1]
 	last.End = last.Start.AddDate(0, 0, days)
+}
+
+func (b *builder) link(address string, titles ...string) {
+	for i := range b.events {
+		if slices.Contains(titles, b.events[i].Title) {
+			b.events[i].Link = address
+		}
+	}
 }
 
 func (b *builder) add(day calendar.Day, at string, minutes int, e calendar.Event) {
