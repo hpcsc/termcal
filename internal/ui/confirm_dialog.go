@@ -55,6 +55,9 @@ func (d *confirmDialog) drawEvent(c *canvas, r rect, e calendar.Event, selected 
 	if e.Recurring() {
 		c.put(right-24, r.y, "↻", style{fg: dim})
 	}
+	if e.StaysInGoogle {
+		c.put(right-23, r.y, "!", style{fg: yellow, bold: true})
+	}
 	if e.Guests > 0 {
 		c.put(right-22, r.y, fmt.Sprintf("%10s", count(e.Guests, "guest")), style{fg: dim})
 	}
@@ -65,15 +68,21 @@ func (d *confirmDialog) drawEvent(c *canvas, r rect, e calendar.Event, selected 
 }
 
 func (d *confirmDialog) notes() []note {
-	recurring, guests := 0, d.guests()
+	recurring, inGoogle, guests := 0, 0, d.guests()
 	for _, e := range d.agenda.marked() {
 		if e.Recurring() {
 			recurring++
+		}
+		if e.StaysInGoogle {
+			inGoogle++
 		}
 	}
 	var notes []note
 	if recurring > 0 {
 		notes = append(notes, note{fmt.Sprintf("↻ %d of these repeat. All other instances stay.", recurring), ""})
+	}
+	if inGoogle > 0 {
+		notes = append(notes, note{fmt.Sprintf("! %d of these stay in Google. Delete them in Google Calendar.", inGoogle), yellow})
 	}
 	if guests > 0 {
 		notes = append(notes, note{fmt.Sprintf("! %d of these have guests. %s", guests, d.email()), yellow})

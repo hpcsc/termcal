@@ -1,10 +1,14 @@
 package store
 
 import (
+	"regexp"
 	"time"
 
 	"github.com/hpcsc/termcal/internal/calendar"
 )
+
+// macOS reports no error, but Google keeps each instance of a series that it started for "this and following events".
+var staysInGoogle = regexp.MustCompile(`_R\d{8}(T\d{6}Z?)?@google\.com`)
 
 type eventRecord struct {
 	ID            string `json:"id"`
@@ -29,16 +33,17 @@ type eventRecord struct {
 
 func (r eventRecord) event(zone *time.Location) calendar.Event {
 	event := calendar.Event{
-		ID:         r.ID,
-		CalendarID: r.Calendar,
-		Title:      r.Title,
-		Start:      time.Unix(r.Start, 0).In(zone),
-		End:        time.Unix(r.End, 0).In(zone),
-		AllDay:     r.AllDay,
-		Guests:     r.Guests,
-		Organizer:  r.Organizer,
-		Link:       calendar.MeetingLink(r.URL, r.Location, r.Notes),
-		Series:     r.Series,
+		ID:            r.ID,
+		CalendarID:    r.Calendar,
+		Title:         r.Title,
+		Start:         time.Unix(r.Start, 0).In(zone),
+		End:           time.Unix(r.End, 0).In(zone),
+		AllDay:        r.AllDay,
+		Guests:        r.Guests,
+		Organizer:     r.Organizer,
+		Link:          calendar.MeetingLink(r.URL, r.Location, r.Notes),
+		Series:        r.Series,
+		StaysInGoogle: staysInGoogle.MatchString(r.ID),
 	}
 	if r.OrganizedByMe {
 		event.Organizer = "you"

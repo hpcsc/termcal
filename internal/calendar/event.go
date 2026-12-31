@@ -20,6 +20,8 @@ type Event struct {
 	// Series is the same for all instances of a recurring event, and empty for a one-time event.
 	Series  string
 	Repeats string
+	// StaysInGoogle is true when a delete takes the event away from this Mac only.
+	StaysInGoogle bool
 }
 
 func (e Event) Recurring() bool {

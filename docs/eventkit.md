@@ -154,8 +154,8 @@ flowchart LR
     ID --> C["identifier<br/>from EventKit"]
 ```
 
-The start and the occurrence are different when a person moved that instance. In the Go code, the `id` is only text:
-no code there reads its parts.
+The start and the occurrence are different when a person moved that instance. The Go code reads
+only one thing from the `id`: `_R<date>` in the identifier, which tells that [the event stays in Google](#a-delete).
 
 `series` is the opposite: it must be the same for all instances, because `R` finds the instances with it. Two cases
 give an instance a different identifier, and the helper removes the added part:
@@ -194,6 +194,8 @@ sequenceDiagram
   all later instances.
 - **An event that changed:** when an event moved after termcal read it, no event has this id. The helper then deletes
   nothing and reports "The event is not in the calendar now."
+- **An event that stays in Google:** macOS cannot delete one instance of a series with `_R<date>` in its identifier.
+  EventKit reports no problem, so the helper cannot know it. termcal warns before the delete.
 - **One failure:** the helper saves each delete alone, so a failure does not stop the events after it. A failed event
   keeps its mark on the screen.
 - **Stop:** `esc` stops the helper. The events that it did not delete stay. termcal then reads the calendar again,

@@ -117,6 +117,23 @@ JSON`)
 			}
 		})
 
+		t.Run("tell which instances stay in Google after a delete", func(t *testing.T) {
+			for id, want := range map[string]bool{
+				"1802109600|1802109600|0652:abc_R20270207T180000@google.com":               true,
+				"1802109600|1802109600|0652:abc_R20270208@google.com":                      true,
+				"1802109600|1802106000|0652:abc_R20270207T180000@google.com/RID=821485800": true,
+				"1802109600|1802109600|0652:abc@google.com":                                false,
+				"1802109600|1802109600|0652:abc_R20270207T180000@example.com":              false,
+			} {
+				helper := helperThatRuns(t, `echo '[{"id":"`+id+`","start":1799793000,"end":1799793900,"series":"s"}]'`)
+
+				events, err := store.NewEventKit(helper, melbourne).Events(context.Background(), first, first)
+
+				require.NoError(t, err)
+				require.Equal(t, want, events[0].StaysInGoogle, id)
+			}
+		})
+
 		t.Run("tell how each kind of event repeats", func(t *testing.T) {
 			for want, fields := range map[string]string{
 				"":                `"series":""`,

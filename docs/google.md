@@ -8,7 +8,7 @@ termcal can read your calendars from two sources:
 | Works on | macOS | macOS and Linux |
 | Setup | Add the account in System Settings | An OAuth client in Google Cloud, and `termcal login` |
 | Calendars | Google, iCloud, Exchange and others | Google only |
-| A delete reaches Google | At the next sync of macOS | Immediately |
+| A delete reaches Google | At the next sync of macOS, but [not for each event](cli.md#events-that-stay-in-google) | Immediately |
 | Email to the guests of a deleted event | Google decides | You decide |
 
 Use `google` on Linux, or on a Mac that must not have the Google account in System Settings.

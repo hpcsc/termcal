@@ -73,6 +73,15 @@ With the macOS Calendar app, macOS sends a change to Google or to a different se
 way, termcal shows a new Google event only after macOS gets it. termcal cannot choose whether the service notifies the
 guests of a deleted meeting. With the source `google`, you can choose it.
 
+### Events that stay in Google
+
+When a person changes a recurring event in Google with "This and following events", Google starts a new series for the
+later instances. macOS cannot delete one instance of that new series in Google. The instance goes away on your Mac, but
+it stays in Google, and macOS shows no error. The Calendar app of macOS has the same problem.
+
+With the macOS Calendar app as the source, the list before a delete shows `!` at these events and tells how many there
+are. Press `space` to keep them out of the delete, and delete them in Google Calendar.
+
 ### Access to the calendars of macOS
 
 The first run installs the EventKit helper in `~/Library/Application Support/termcal`, and macOS asks you to give

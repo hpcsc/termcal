@@ -414,6 +414,21 @@ func TestModel(t *testing.T) {
 				shows("Delete 1 event?", "1 of these have guests. The calendar service can notify them.", "There is no undo")
 		})
 
+		t.Run("the list warns about events that stay in Google, and marks them", func(t *testing.T) {
+			dropOff, dentist := event(work(), "Drop-off", "2027-01-13 07:40"), event(work(), "Dentist", "2027-01-13 11:00")
+			dropOff.Series, dropOff.StaysInGoogle = "s", true
+
+			term := openTerminalWith(t, store.NewMemory(calendars, []calendar.Event{dropOff, dentist}), &hiddenCalendars{}, 80, 24).press("A", "x")
+
+			term.shows("! 1 of these stay in Google. Delete them in Google Calendar.")
+			require.Contains(t, term.line("Wed 13 Jan 2027  07:40"), "↻!")
+			require.NotContains(t, term.line("Wed 13 Jan 2027  11:00"), "!")
+		})
+
+		t.Run("the list has no warning about Google when each delete gets there", func(t *testing.T) {
+			openTerminal(t, series()).press("space", "x").hides("Google")
+		})
+
 		t.Run("the guests get an email only after the user selects it", func(t *testing.T) {
 			review, retro := event(work(), "Review", "2027-01-13 09:00"), event(work(), "Retro", "2027-01-13 10:00")
 			review.Guests, retro.Guests = 4, 2
