@@ -2,7 +2,6 @@ package store
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -44,9 +43,7 @@ func (e *eventKit) Calendars(ctx context.Context) ([]calendar.Calendar, error) {
 	for _, r := range records {
 		calendars = append(calendars, calendar.Calendar(r))
 	}
-	slices.SortFunc(calendars, func(a, b calendar.Calendar) int {
-		return cmp.Or(cmp.Compare(a.Account, b.Account), cmp.Compare(a.Name, b.Name), cmp.Compare(a.ID, b.ID))
-	})
+	slices.SortFunc(calendars, calendar.Calendar.Compare)
 	return calendars, nil
 }
 
