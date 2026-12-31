@@ -75,6 +75,13 @@ func (a *API) Calendars(ctx context.Context) ([]Calendar, error) {
 	return list[Calendar](ctx, a, "/users/me/calendarList", url.Values{"maxResults": {"250"}, "fields": {fields}})
 }
 
+// PrimaryCalendar gives the id of the main calendar, which is the email address of the account.
+func (a *API) PrimaryCalendar(ctx context.Context) (string, error) {
+	var entry Calendar
+	err := a.ask(ctx, http.MethodGet, "/users/me/calendarList/primary", url.Values{"fields": {"id"}}, &entry)
+	return entry.ID, err
+}
+
 // Events gives each instance of a recurring event as one event.
 func (a *API) Events(ctx context.Context, calendarID string, from, to time.Time) ([]Event, error) {
 	fields := "nextPageToken,items(id,status,summary,eventType,recurringEventId,start,end,attendees(self,resource)," +

@@ -23,6 +23,7 @@ func Run(ctx context.Context) int {
 }
 
 func newCommand() *cli.Command {
+	google := productionGoogle()
 	return &cli.Command{
 		Name:                  "termcal",
 		Version:               version.Current(),
@@ -34,6 +35,8 @@ func newCommand() *cli.Command {
 		Action: openScreen,
 		Commands: []*cli.Command{
 			newCalendarsCommand(openEventKit),
+			google.loginCommand(),
+			google.logoutCommand(),
 			newVersionCommand(),
 			newUpdateCommand(),
 		},
