@@ -117,4 +117,32 @@ JSON`)
 			}
 		})
 	})
+
+	t.Run("delete", func(t *testing.T) {
+		events := []calendar.Event{{ID: "a", Title: "Stand-up"}, {ID: "b", Title: "Retro"}}
+
+		t.Run("sends the ids and reports each event", func(t *testing.T) {
+			helper := helperThatRuns(t, `[ "$1" = delete ] && [ "$(cat)" = '["a","b"]' ] || exit 1
+echo '{"id":"a","problem":""}'
+echo '{"id":"b","problem":"The calendar is locked."}'`)
+			var deletions []calendar.Deletion
+
+			err := store.NewEventKit(helper, melbourne).Delete(context.Background(), events,
+				func(d calendar.Deletion) { deletions = append(deletions, d) })
+
+			require.NoError(t, err)
+			require.Equal(t, []calendar.Deletion{{Event: events[0]}, {Event: events[1], Problem: "The calendar is locked."}}, deletions)
+		})
+
+		t.Run("a helper that stops early is an error after the reports that it gave", func(t *testing.T) {
+			helper := helperThatRuns(t, `echo '{"id":"a","problem":""}'; echo "stopped" >&2; exit 1`)
+			var deletions []calendar.Deletion
+
+			err := store.NewEventKit(helper, melbourne).Delete(context.Background(), events,
+				func(d calendar.Deletion) { deletions = append(deletions, d) })
+
+			require.EqualError(t, err, "delete the events: stopped")
+			require.Equal(t, []calendar.Deletion{{Event: events[0]}}, deletions)
+		})
+	})
 }

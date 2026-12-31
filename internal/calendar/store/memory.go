@@ -13,10 +13,17 @@ var _ calendar.Store = (*Memory)(nil)
 type Memory struct {
 	calendars []calendar.Calendar
 	events    []calendar.Event
+	problems  map[string]string
 }
 
 func NewMemory(calendars []calendar.Calendar, events []calendar.Event) *Memory {
-	return &Memory{calendars: calendars, events: slices.Clone(events)}
+	return &Memory{calendars: calendars, events: slices.Clone(events), problems: map[string]string{}}
+}
+
+// Refuse makes the next delete of the event fail with problem.
+func (m *Memory) Refuse(id, problem string) *Memory {
+	m.problems[id] = problem
+	return m
 }
 
 func (m *Memory) Calendars(context.Context) ([]calendar.Calendar, error) {
@@ -32,4 +39,16 @@ func (m *Memory) Events(_ context.Context, first, last calendar.Day) ([]calendar
 	}
 	slices.SortFunc(events, calendar.Event.Compare)
 	return events, nil
+}
+
+func (m *Memory) Delete(_ context.Context, events []calendar.Event, report func(calendar.Deletion)) error {
+	for _, event := range events {
+		problem := m.problems[event.ID]
+		delete(m.problems, event.ID)
+		if problem == "" {
+			m.events = slices.DeleteFunc(m.events, func(e calendar.Event) bool { return e.ID == event.ID })
+		}
+		report(calendar.Deletion{Event: event, Problem: problem})
+	}
+	return nil
 }

@@ -24,7 +24,7 @@ type eventKit struct {
 	zone   *time.Location
 }
 
-// NewEventKit reads the calendars of the macOS Calendar app through the program at helper.
+// NewEventKit reads and changes the calendars of the macOS Calendar app through the program at helper.
 func NewEventKit(helper string, zone *time.Location) calendar.Store {
 	return &eventKit{helper: helper, zone: zone}
 }
@@ -63,6 +63,36 @@ func (e *eventKit) Events(ctx context.Context, first, last calendar.Day) ([]cale
 	}
 	slices.SortFunc(events, calendar.Event.Compare)
 	return events, nil
+}
+
+func (e *eventKit) Delete(ctx context.Context, events []calendar.Event, report func(calendar.Deletion)) error {
+	ids := make([]string, len(events))
+	byID := make(map[string]calendar.Event, len(events))
+	for i, event := range events {
+		ids[i], byID[event.ID] = event.ID, event
+	}
+	input, err := json.Marshal(ids)
+	if err != nil {
+		return err
+	}
+	reports := func(answer *json.Decoder) error {
+		for {
+			var record struct {
+				ID      string `json:"id"`
+				Problem string `json:"problem"`
+			}
+			if err := answer.Decode(&record); errors.Is(err, io.EOF) {
+				return nil
+			} else if err != nil {
+				return err
+			}
+			report(calendar.Deletion{Event: byID[record.ID], Problem: record.Problem})
+		}
+	}
+	if err := e.ask(ctx, input, reports, "delete"); err != nil {
+		return fmt.Errorf("delete the events: %w", err)
+	}
+	return nil
 }
 
 func (e *eventKit) decode(answer any) func(*json.Decoder) error {

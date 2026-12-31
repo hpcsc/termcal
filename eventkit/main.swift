@@ -92,7 +92,40 @@ struct EventKey {
         identifier = event.eventIdentifier ?? ""
     }
 
+    init?(_ text: String) {
+        let parts = text.split(separator: "|", maxSplits: 2)
+        guard parts.count == 3, let start = Int(parts[0]), let occurrence = Int(parts[1]) else { return nil }
+        self.start = start
+        self.occurrence = occurrence
+        identifier = String(parts[2])
+    }
+
     var text: String { "\(start)|\(occurrence)|\(identifier)" }
+
+    func find(in store: EKEventStore) -> EKEvent? {
+        let begin = Date(timeIntervalSince1970: TimeInterval(start))
+        let around = store.predicateForEvents(
+            withStart: begin.addingTimeInterval(-1), end: begin.addingTimeInterval(60), calendars: nil)
+        return store.events(matching: around).first { EventKey($0).text == text }
+    }
+}
+
+struct DeletionRecord: Encodable {
+    let id: String
+    let problem: String
+}
+
+func delete(_ id: String, from store: EKEventStore) -> DeletionRecord {
+    guard let event = EventKey(id)?.find(in: store) else {
+        return DeletionRecord(id: id, problem: "The event is not in the calendar now.")
+    }
+    do {
+        try store.remove(event, span: .thisEvent, commit: true)
+        return DeletionRecord(id: id, problem: "")
+    } catch {
+        store.reset()
+        return DeletionRecord(id: id, problem: error.localizedDescription)
+    }
 }
 
 func fail(_ message: String) -> Never {
@@ -157,6 +190,11 @@ case "events" where arguments.count == 3:
     let range = store.predicateForEvents(
         withStart: Date(timeIntervalSince1970: from), end: Date(timeIntervalSince1970: to), calendars: nil)
     write(store.events(matching: range).map(EventRecord.init))
+case "delete" where arguments.count == 1:
+    guard let ids = try? JSONDecoder().decode([String].self, from: FileHandle.standardInput.readDataToEndOfFile())
+    else { fail("the standard input must be a JSON list of event ids") }
+    let store = openStore()
+    for id in ids { write(delete(id, from: store)) }
 default:
-    fail("usage: termcal-eventkit calendars | events <start> <end>")
+    fail("usage: termcal-eventkit calendars | events <start> <end> | delete")
 }
