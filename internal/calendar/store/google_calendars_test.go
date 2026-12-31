@@ -130,6 +130,16 @@ func TestGoogleCalendars(t *testing.T) {
 			require.Equal(t, "Busy", read(t, c)[0].Title)
 		})
 
+		t.Run("have the link of Google Meet, or of the video entry of a different service", func(t *testing.T) {
+			meet, zoom := review, review
+			meet.HangoutLink, meet.Description = "https://meet.google.com/abc", "https://acme.zoom.us/j/1"
+			zoom.Conference.EntryPoints = []google.EntryPoint{{Type: "phone", URI: "tel:+61-3"}, {Type: "video", URI: "https://acme.zoom.us/j/2"}}
+
+			events := read(t, work(meet, zoom))
+
+			require.ElementsMatch(t, []string{"https://meet.google.com/abc", "https://acme.zoom.us/j/2"}, []string{events[0].Link, events[1].Link})
+		})
+
 		t.Run("arrive after a rate limit", func(t *testing.T) {
 			server := googletest.NewServer(t, "me@office", work(review)).
 				Fail(http.StatusForbidden, "rateLimitExceeded").Fail(http.StatusTooManyRequests, "rateLimitExceeded").Fail(500, "backendError")

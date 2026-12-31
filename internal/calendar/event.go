@@ -15,6 +15,8 @@ type Event struct {
 	AllDay     bool
 	Guests     int
 	Organizer  string
+	// Link is the https address to join the meeting, and empty when termcal knows none.
+	Link string
 	// Series is the same for all instances of a recurring event, and empty for a one-time event.
 	Series  string
 	Repeats string

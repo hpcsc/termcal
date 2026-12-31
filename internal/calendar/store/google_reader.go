@@ -74,6 +74,7 @@ func (r *googleReader) event(e google.Event) (calendar.Event, bool) {
 		End:        end,
 		AllDay:     allDay,
 		Organizer:  r.organizer(e),
+		Link:       r.link(e),
 	}
 	for _, a := range e.Attendees {
 		if !a.Self && !a.Resource {
@@ -105,6 +106,16 @@ func (r *googleReader) title(e google.Event) string {
 		return "Busy"
 	}
 	return "(No title)"
+}
+
+func (r *googleReader) link(e google.Event) string {
+	places := []string{e.HangoutLink}
+	for _, entry := range e.Conference.EntryPoints {
+		if entry.Type == "video" {
+			places = append(places, entry.URI)
+		}
+	}
+	return calendar.MeetingLink(append(places, e.Location, e.Description)...)
 }
 
 func (r *googleReader) organizer(e google.Event) string {

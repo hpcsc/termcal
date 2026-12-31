@@ -16,6 +16,9 @@ type eventRecord struct {
 	Guests        int    `json:"guests"`
 	Organizer     string `json:"organizer"`
 	OrganizedByMe bool   `json:"organizedByMe"`
+	URL           string `json:"url"`
+	Location      string `json:"location"`
+	Notes         string `json:"notes"`
 	Series        string `json:"series"`
 	Recurrence    *struct {
 		Frequency string         `json:"frequency"`
@@ -34,6 +37,7 @@ func (r eventRecord) event(zone *time.Location) calendar.Event {
 		AllDay:     r.AllDay,
 		Guests:     r.Guests,
 		Organizer:  r.Organizer,
+		Link:       calendar.MeetingLink(r.URL, r.Location, r.Notes),
 		Series:     r.Series,
 	}
 	if r.OrganizedByMe {

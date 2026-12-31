@@ -102,6 +102,21 @@ JSON`)
 			}}, events)
 		})
 
+		t.Run("have the meeting link from the URL, the location or the notes", func(t *testing.T) {
+			for _, fields := range []string{
+				`"url":"https://meet.google.com/abc","location":"https://meet.google.com/other"`,
+				`"url":"https://example.com","location":"https://meet.google.com/abc"`,
+				`"notes":"Join with Google Meet: https://meet.google.com/abc"`,
+			} {
+				helper := helperThatRuns(t, `echo '[{"id":"a","start":1799793000,"end":1799793900,`+fields+`}]'`)
+
+				events, err := store.NewEventKit(helper, melbourne).Events(context.Background(), first, first)
+
+				require.NoError(t, err)
+				require.Equal(t, "https://meet.google.com/abc", events[0].Link)
+			}
+		})
+
 		t.Run("tell how each kind of event repeats", func(t *testing.T) {
 			for want, fields := range map[string]string{
 				"":                `"series":""`,

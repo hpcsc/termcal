@@ -127,12 +127,16 @@ An event looks like this:
   "guests": 6,
   "organizer": "Priya",
   "organizedByMe": false,
+  "url": "",
+  "location": "Room 4",
+  "notes": "Join with Google Meet: https://meet.google.com/abc-defg-hij",
   "series": "41D7E2|abc123@google.com",
   "recurrence": { "frequency": "weekly", "interval": 1, "weekdays": [1, 2, 3, 4, 5] }
 }
 ```
 
-In `weekdays`, 0 is Sunday, as in Go. EventKit gives one event for each instance of a recurring event.
+termcal looks for the meeting link in `url`, `location` and `notes`, in this order. In `weekdays`, 0 is Sunday, as in
+Go. EventKit gives one event for each instance of a recurring event.
 
 When the helper cannot answer, it writes a message to stderr and stops with exit code 1. termcal shows that message.
 A problem with one event in `delete` is not an error of the helper: it is in the field `problem` of that event.

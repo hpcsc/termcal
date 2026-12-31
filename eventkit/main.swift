@@ -54,6 +54,9 @@ struct EventRecord: Encodable {
     let guests: Int
     let organizer: String
     let organizedByMe: Bool
+    let url: String
+    let location: String
+    let notes: String
     let series: String
     let recurrence: RecurrenceRecord?
 
@@ -67,6 +70,9 @@ struct EventRecord: Encodable {
         guests = (event.attendees ?? []).filter { $0.participantType == .person && !$0.isCurrentUser }.count
         organizer = event.organizer?.name ?? ""
         organizedByMe = event.organizer?.isCurrentUser ?? true
+        url = event.url?.absoluteString ?? ""
+        location = event.location ?? ""
+        notes = event.notes ?? ""
         series = event.hasRecurrenceRules || event.isDetached
             ? "\(calendar)|\(EventRecord.seriesOf(event.calendarItemExternalIdentifier ?? event.calendarItemIdentifier))"
             : ""

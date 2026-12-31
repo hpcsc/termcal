@@ -39,6 +39,10 @@ type Event struct {
 	End              EventTime  `json:"end"`
 	Attendees        []Attendee `json:"attendees"`
 	Organizer        Organizer  `json:"organizer"`
+	HangoutLink      string     `json:"hangoutLink"`
+	Location         string     `json:"location"`
+	Description      string     `json:"description"`
+	Conference       Conference `json:"conferenceData"`
 }
 
 // EventTime has a Date for an event of all day, and a DateTime for all other events.
@@ -50,6 +54,16 @@ type EventTime struct {
 type Attendee struct {
 	Self     bool `json:"self"`
 	Resource bool `json:"resource"`
+}
+
+type Conference struct {
+	EntryPoints []EntryPoint `json:"entryPoints"`
+}
+
+// EntryPoint is one way to join a conference. Its type is video, phone, sip or more.
+type EntryPoint struct {
+	Type string `json:"entryPointType"`
+	URI  string `json:"uri"`
 }
 
 type Organizer struct {
@@ -85,7 +99,7 @@ func (a *API) PrimaryCalendar(ctx context.Context) (string, error) {
 // Events gives each instance of a recurring event as one event.
 func (a *API) Events(ctx context.Context, calendarID string, from, to time.Time) ([]Event, error) {
 	fields := "nextPageToken,items(id,status,summary,eventType,recurringEventId,start,end,attendees(self,resource)," +
-		"organizer(self,displayName,email))"
+		"organizer(self,displayName,email),hangoutLink,location,description,conferenceData(entryPoints(entryPointType,uri)))"
 	query := a.between(from, to, fields)
 	query.Set("singleEvents", "true")
 	return list[Event](ctx, a, a.events(calendarID), query)
