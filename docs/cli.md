@@ -70,6 +70,8 @@ termcal access to your calendars. To change the answer, go to System Settings > 
 The access belongs to the helper and not to your terminal. The helper stays signed with the same identifier, so
 macOS does not ask again after an update.
 
+[eventkit.md](eventkit.md) explains how the helper works.
+
 ## Version and update
 
 ```shell
