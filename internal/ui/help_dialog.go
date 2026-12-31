@@ -17,6 +17,14 @@ func (d helpDialog) draw(c *canvas) {
 		{"w d", "week view and day view"},
 		{"c", "calendars: space shows or hides one"},
 		{"r", "read the calendars again"},
+		{"Mark", ""},
+		{"space", "mark the event, or take the mark away"},
+		{"A", "mark all visible events of the day"},
+		{"R", "mark the instances between two dates"},
+		{"u", "take all marks away"},
+		{"Delete", ""},
+		{"x", "check the marked events, then delete them"},
+		{"", ""},
 		{"q", "quit"},
 	}
 	r := middle(c, 62, len(lines)+2)

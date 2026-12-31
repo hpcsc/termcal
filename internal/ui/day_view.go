@@ -49,8 +49,12 @@ func (v dayView) drawEvent(c *canvas, r rect, e calendar.Event, selected bool) {
 	cal := v.agenda.calendarOf(e)
 	right := r.x + r.w - 1
 	c.put(r.x+3, r.y, "▌", style{fg: cal.Colour})
-	c.put(r.x+5, r.y, timeOf(e), style{fg: dim})
-	c.put(r.x+18, r.y, cut(e.Title, r.w-46), style{})
+	when, title := style{fg: dim}, style{}
+	if v.agenda.isMarked(e) {
+		when, title = style{fg: pink, bold: true}, style{fg: pink, bold: true}
+	}
+	c.put(r.x+5, r.y, timeOf(e), when)
+	c.put(r.x+18, r.y, cut(e.Title, r.w-46), title)
 	if e.Recurring() {
 		c.put(right-26, r.y, "↻", style{fg: dim})
 	}
@@ -60,6 +64,9 @@ func (v dayView) drawEvent(c *canvas, r rect, e calendar.Event, selected bool) {
 	c.put(right-11, r.y, cut(cal.Name, 11), style{fg: cal.Colour})
 	if selected {
 		c.paint(r, cursorColour(v.focused))
+	}
+	if v.agenda.isMarked(e) {
+		c.put(r.x+1, r.y, "✓", style{fg: black, bg: pink, bold: true})
 	}
 }
 

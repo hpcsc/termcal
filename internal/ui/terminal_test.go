@@ -64,6 +64,24 @@ func (term *terminal) press(keys ...string) *terminal {
 	return term
 }
 
+// start presses a key and gives its work back, so that a test can do other things before the work ends.
+func (term *terminal) start(key string) tea.Cmd {
+	kind, text := tea.KeyRunes, []rune(key)
+	if key == "esc" {
+		kind, text = tea.KeyEscape, nil
+	}
+	model, cmd := term.model.Update(tea.KeyMsg{Type: kind, Runes: text})
+	term.model = model
+	return cmd
+}
+
+// receive does the work of cmd, and gives back the work that follows it.
+func (term *terminal) receive(cmd tea.Cmd) tea.Cmd {
+	model, next := term.model.Update(cmd())
+	term.model = model
+	return next
+}
+
 func (term *terminal) send(msg tea.Msg) {
 	if _, quit := msg.(tea.QuitMsg); quit {
 		term.closed = true

@@ -2,6 +2,8 @@ package ui
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -22,10 +24,26 @@ type HiddenCalendars interface {
 }
 
 type loaded struct {
+	number      int
 	calendars   []calendar.Calendar
 	events      []calendar.Event
 	first, last calendar.Day
 	err         error
+}
+
+// deletions sends the result of each event while the delete runs, and then the error of the store.
+type deletions struct {
+	each chan calendar.Deletion
+	err  error
+}
+
+type deleted struct {
+	calendar.Deletion
+	from *deletions
+}
+
+type deleteEnded struct {
+	err error
 }
 
 type note struct {
@@ -44,6 +62,7 @@ type Model struct {
 	agenda        agenda
 	ready         bool
 	loading       bool
+	loads         int
 	problem       string
 
 	day           calendar.Day
@@ -54,12 +73,14 @@ type Model struct {
 	calendarIndex int
 	dialog        dialog
 	note          note
+	failures      []calendar.Deletion
+	deletedEvents int
 }
 
 // New shows the events of store. source is the name of the store on the screen.
 func New(ctx context.Context, store calendar.Store, hidden HiddenCalendars, source string, now func() time.Time) *Model {
 	m := &Model{ctx: ctx, store: store, hidden: hidden, source: source, now: now, day: calendar.DayOf(now())}
-	m.agenda.hidden = map[string]bool{}
+	m.agenda.hidden, m.agenda.marks = map[string]bool{}, map[string]calendar.Event{}
 	ids, err := hidden.Load()
 	if err != nil {
 		m.say("The list of hidden calendars is not readable: "+err.Error(), yellow)
@@ -81,6 +102,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width, m.height = msg.Width, msg.Height
 	case loaded:
 		return m, m.show(msg)
+	case instancesRead:
+		msg.dialog.show(msg)
+	case deleted:
+		return m, m.countDeletion(msg)
+	case deleteEnded:
+		return m, m.endDelete(msg.err)
 	case tea.KeyMsg:
 		if msg.Paste {
 			return m, nil
@@ -130,6 +157,10 @@ func (m *Model) drawHeader(c *canvas) {
 	if n := len(m.agenda.hidden); n > 0 && m.ready {
 		c.put(x, 0, count(n, "hidden calendar"), style{fg: dim})
 	}
+	if n := len(m.agenda.marks); n > 0 {
+		text := fmt.Sprintf(" %d marked ", n)
+		c.put(m.width-len(text)-1, 0, text, style{fg: black, bg: pink, bold: true})
+	}
 }
 
 func (m *Model) drawMain(c *canvas, r rect) {
@@ -175,7 +206,9 @@ func (m *Model) drawSide(c *canvas, width int) {
 	panel := calendarPanel{agenda: &m.agenda, index: m.calendarIndex, focused: m.calendarFocus}
 	switch {
 	case width > 0:
-		panel.draw(c, rect{0, 1, width, m.height - 3})
+		height := min(panel.height(), m.height-3-6)
+		panel.draw(c, rect{0, 1, width, height})
+		markedPanel{agenda: &m.agenda}.draw(c, rect{0, 1 + height, width, m.height - 3 - height})
 	case m.calendarFocus:
 		panel.draw(c, rect{0, 1, 30, min(panel.height(), m.height-3)})
 	}
@@ -199,7 +232,8 @@ func (m *Model) drawKeys(c *canvas) {
 	if m.dayView {
 		other = keyHint{"w", "week view"}
 	}
-	keys := keyLine{{"h l", "day"}, {"j k", "event"}, {"[ ]", "week"}, {"t", "today"}, other, {"c", "calendars"}, {"?", "keys"}, {"q", "quit"}}
+	keys := keyLine{{"space", "mark"}, {"A", "day"}, {"R", "instances"}, {"x", "delete"}, {"c", "calendars"}, {"?", "keys"},
+		{"h l", "day"}, {"j k", "event"}, {"[ ]", "week"}, other}
 	if m.calendarFocus {
 		keys = keyLine{{"space", "show or hide"}, {"j k", "move"}, {"esc", "back to the events"}, {"?", "keys"}}
 	}
@@ -219,6 +253,9 @@ func (m *Model) pressAll(msg tea.KeyMsg) tea.Cmd {
 }
 
 func (m *Model) press(key string) tea.Cmd {
+	if progress, open := m.dialog.(*progressDialog); open {
+		return progress.press(key)
+	}
 	if key == "ctrl+c" {
 		return tea.Quit
 	}
@@ -236,12 +273,12 @@ func (m *Model) press(key string) tea.Cmd {
 	case m.calendarFocus:
 		m.pressCalendars(key)
 	default:
-		m.pressEvents(key)
+		return tea.Batch(m.pressEvents(key), m.loadMissing())
 	}
 	return m.loadMissing()
 }
 
-func (m *Model) pressEvents(key string) {
+func (m *Model) pressEvents(key string) tea.Cmd {
 	switch key {
 	case "h", "left":
 		m.goTo(m.day - 1)
@@ -263,7 +300,140 @@ func (m *Model) pressEvents(key string) {
 		m.dayView = false
 	case "c":
 		m.calendarFocus = len(m.agenda.calendars) > 0
+	case " ":
+		m.markEvent()
+	case "A":
+		m.markDay()
+	case "R":
+		return m.openRange()
+	case "u":
+		n := len(m.agenda.marks)
+		clear(m.agenda.marks)
+		m.say(count(n, "mark")+" taken away.", dim)
+	case "x":
+		m.confirm()
 	}
+	return nil
+}
+
+func (m *Model) markEvent() {
+	e := m.selected()
+	switch {
+	case e == nil:
+	case m.agenda.isMarked(*e):
+		m.agenda.unmark(*e)
+	case m.agenda.mark(*e) == 0:
+		m.say(m.agenda.calendarOf(*e).Name+" is read-only. termcal cannot delete its events.", yellow)
+	}
+}
+
+func (m *Model) markDay() {
+	events, day := m.agenda.on(m.day), m.day.Format("Mon 2 Jan")
+	before := len(m.agenda.marks)
+	n := m.agenda.mark(events...)
+	switch {
+	case n == 0:
+		m.say("This day has no events that termcal can delete.", yellow)
+	case len(m.agenda.marks) == before:
+		m.agenda.unmark(events...)
+		m.say("Marks taken away from "+day+".", dim)
+	case n < len(events):
+		m.say(fmt.Sprintf("%s marked on %s. %d read-only, not marked.", count(n, "event"), day, len(events)-n), pink)
+	default:
+		m.say(count(n, "event")+" marked on "+day+".", pink)
+	}
+}
+
+func (m *Model) openRange() tea.Cmd {
+	e := m.selected()
+	switch {
+	case e == nil:
+		return nil
+	case !e.Recurring():
+		m.say(e.Title+" is not a recurring event. Use space to mark it.", yellow)
+		return nil
+	case m.agenda.calendarOf(*e).ReadOnly:
+		m.say(m.agenda.calendarOf(*e).Name+" is read-only. termcal cannot delete its events.", yellow)
+		return nil
+	}
+	d := &rangeDialog{
+		event: *e,
+		read: func(first, last calendar.Day) ([]calendar.Event, error) {
+			return m.store.Events(m.ctx, first, last)
+		},
+		mark: func(events []calendar.Event) {
+			m.agenda.mark(events...)
+			m.say(fmt.Sprintf("%s of %s marked, %s to %s.", count(len(events), "instance"), e.Title,
+				events[0].FirstDay().Format("Mon 2 Jan"), events[len(events)-1].FirstDay().Format("Mon 2 Jan")), pink)
+		},
+		close: m.closeDialog,
+		dates: [2]calendar.Day{e.FirstDay(), e.FirstDay() + 27},
+	}
+	m.dialog = d
+	return d.find()
+}
+
+func (m *Model) confirm() {
+	if len(m.agenda.marks) == 0 {
+		m.say("Mark an event first. Space marks the event under the cursor.", yellow)
+		return
+	}
+	m.dialog = &confirmDialog{agenda: &m.agenda, delete: m.delete, cancel: func(message string) {
+		m.closeDialog()
+		m.say(message, dim)
+	}}
+}
+
+func (m *Model) delete(events []calendar.Event) tea.Cmd {
+	ctx, stop := context.WithCancel(m.ctx)
+	m.dialog, m.failures, m.deletedEvents = &progressDialog{total: len(events), stop: stop}, nil, 0
+	run := &deletions{each: make(chan calendar.Deletion)}
+	go func() {
+		defer close(run.each)
+		defer stop()
+		run.err = m.store.Delete(ctx, events, func(d calendar.Deletion) { run.each <- d })
+	}()
+	return m.nextDeletion(run)
+}
+
+func (m *Model) nextDeletion(run *deletions) tea.Cmd {
+	return func() tea.Msg {
+		if d, more := <-run.each; more {
+			return deleted{Deletion: d, from: run}
+		}
+		return deleteEnded{err: run.err}
+	}
+}
+
+func (m *Model) countDeletion(d deleted) tea.Cmd {
+	if d.Problem == "" {
+		m.agenda.remove(d.Event)
+		m.deletedEvents++
+	} else {
+		m.failures = append(m.failures, d.Deletion)
+	}
+	if progress, open := m.dialog.(*progressDialog); open {
+		progress.done++
+	}
+	return m.nextDeletion(d.from)
+}
+
+// endDelete reads the events again, because the store decides what is left.
+func (m *Model) endDelete(err error) tea.Cmd {
+	m.closeDialog()
+	m.goTo(m.day)
+	m.say(count(m.deletedEvents, "event")+" deleted.", green)
+	switch {
+	case errors.Is(err, context.Canceled):
+		m.say(count(m.deletedEvents, "event")+" deleted, then you stopped the delete.", yellow)
+	case err != nil:
+		m.say(count(m.deletedEvents, "event")+" deleted, then: "+err.Error(), red)
+	}
+	if len(m.failures) > 0 {
+		m.dialog = &failedDialog{deleted: m.deletedEvents, failures: m.failures, retry: m.confirm, close: m.closeDialog}
+	}
+	m.loading = false
+	return m.load()
 }
 
 func (m *Model) pressCalendars(key string) {
@@ -340,15 +510,17 @@ func (m *Model) load() tea.Cmd {
 		return nil
 	}
 	m.loading, m.problem = true, ""
+	m.loads++
+	number := m.loads
 	first := m.day.Monday() - 7*loadedWeeks
 	last := m.day.Monday() + 7*loadedWeeks + 6
 	return func() tea.Msg {
 		calendars, err := m.store.Calendars(m.ctx)
 		if err != nil {
-			return loaded{err: err}
+			return loaded{number: number, err: err}
 		}
 		events, err := m.store.Events(m.ctx, first, last)
-		return loaded{calendars: calendars, events: events, first: first, last: last, err: err}
+		return loaded{number: number, calendars: calendars, events: events, first: first, last: last, err: err}
 	}
 }
 
@@ -360,14 +532,16 @@ func (m *Model) loadMissing() tea.Cmd {
 }
 
 func (m *Model) show(result loaded) tea.Cmd {
+	if result.number != m.loads {
+		return nil
+	}
 	m.loading = false
 	if result.err != nil {
 		m.problem = result.err.Error()
 		m.say(m.problem, red)
 		return nil
 	}
-	m.agenda.calendars, m.agenda.events = result.calendars, result.events
-	m.agenda.first, m.agenda.last = result.first, result.last
+	m.agenda.read(result.calendars, result.events, result.first, result.last)
 	m.calendarIndex = max(0, min(m.calendarIndex, len(result.calendars)-1))
 	m.ready = true
 	m.goTo(m.day)

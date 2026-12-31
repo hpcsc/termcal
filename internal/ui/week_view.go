@@ -82,17 +82,25 @@ func (v weekView) drawDay(c *canvas, r rect, day calendar.Day) {
 
 func (v weekView) drawEvent(c *canvas, r rect, e calendar.Event, selected bool) {
 	colour := v.agenda.calendarOf(e).Colour
+	bar, allDay, when, title := style{fg: colour}, style{fg: colour}, style{fg: dim}, style{}
+	if v.agenda.isMarked(e) {
+		marked := style{fg: pink, bold: true}
+		bar, allDay, when, title = marked, marked, marked, marked
+	}
 	for y := r.y; y < r.y+r.h; y++ {
-		c.put(r.x, y, "▌", style{fg: colour})
+		c.put(r.x, y, "▌", bar)
+	}
+	if v.agenda.isMarked(e) {
+		c.put(r.x, r.y, "✓", style{fg: black, bg: pink, bold: true})
 	}
 	if e.AllDay {
-		c.put(r.x+2, r.y, cut(e.Title, r.w-2), style{fg: colour})
+		c.put(r.x+2, r.y, cut(e.Title, r.w-2), allDay)
 	} else {
-		c.put(r.x+2, r.y, e.Start.Format("15:04"), style{fg: dim})
+		c.put(r.x+2, r.y, e.Start.Format("15:04"), when)
 		if e.Recurring() {
-			c.put(r.x+8, r.y, "↻", style{fg: dim})
+			c.put(r.x+8, r.y, "↻", when)
 		}
-		c.put(r.x+2, r.y+1, cut(e.Title, r.w-2), style{})
+		c.put(r.x+2, r.y+1, cut(e.Title, r.w-2), title)
 	}
 	if selected {
 		c.paint(rect{r.x + 1, r.y, r.w - 1, r.h}, cursorColour(v.focused))

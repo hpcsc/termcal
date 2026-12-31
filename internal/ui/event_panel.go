@@ -18,14 +18,17 @@ func (p eventPanel) draw(c *canvas, r rect) {
 		return
 	}
 	e, cal := *p.event, p.agenda.calendarOf(*p.event)
-	c.put(r.x+2, r.y+1, cut(e.Title, r.w-4), style{bold: true})
+	x := c.put(r.x+2, r.y+1, cut(e.Title, r.w-14), style{bold: true})
+	if p.agenda.isMarked(e) {
+		c.put(x+2, r.y+1, " marked ", style{fg: black, bg: pink, bold: true})
+	}
 	c.put(r.x+2, r.y+2, cut(p.when(e), r.w-4), style{fg: dim})
-	x := c.put(r.x+2, r.y+3, "● ", style{fg: cal.Colour})
+	x = c.put(r.x+2, r.y+3, "● ", style{fg: cal.Colour})
 	x = c.put(x, r.y+3, cut(cal.Name, r.w/2), style{})
 	c.put(x, r.y+3, cut(p.about(e, cal), r.x+r.w-2-x), style{fg: dim})
 	repeats := "Not a recurring event"
 	if e.Recurring() {
-		repeats = "↻ " + e.Repeats
+		repeats = "↻ " + e.Repeats + ". R marks the instances between two dates."
 	}
 	c.put(r.x+2, r.y+4, cut(repeats, r.w-4), style{fg: dim})
 }

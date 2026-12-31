@@ -41,8 +41,11 @@ func (m *Memory) Events(_ context.Context, first, last calendar.Day) ([]calendar
 	return events, nil
 }
 
-func (m *Memory) Delete(_ context.Context, events []calendar.Event, report func(calendar.Deletion)) error {
+func (m *Memory) Delete(ctx context.Context, events []calendar.Event, report func(calendar.Deletion)) error {
 	for _, event := range events {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		problem := m.problems[event.ID]
 		delete(m.problems, event.ID)
 		if problem == "" {

@@ -26,6 +26,19 @@ func (b *brokenStore) Calendars(ctx context.Context) ([]calendar.Calendar, error
 	return b.Store.Calendars(ctx)
 }
 
+// slowStore deletes one event, and then waits until the user stops it.
+type slowStore struct {
+	*store.Memory
+}
+
+func (s *slowStore) Delete(ctx context.Context, events []calendar.Event, report func(calendar.Deletion)) error {
+	if err := s.Memory.Delete(ctx, events[:1], report); err != nil {
+		return err
+	}
+	<-ctx.Done()
+	return ctx.Err()
+}
+
 func TestModel(t *testing.T) {
 	calendars := []calendar.Calendar{personal(), leave(), work()}
 
@@ -140,6 +153,195 @@ func TestModel(t *testing.T) {
 			term.hides("Calendars")
 			term.press("c").shows("Calendars", "Office", "Leave", "read-only")
 			term.press("esc").hides("Calendars")
+		})
+	})
+
+	t.Run("mark", func(t *testing.T) {
+		busyDay := func() *store.Memory {
+			ana := event(leave(), "Ana", "2027-01-13 00:00")
+			ana.AllDay = true
+			return store.NewMemory(calendars, []calendar.Event{ana, event(work(), "Review", "2027-01-13 09:00"),
+				event(personal(), "Dentist", "2027-01-13 11:00"), event(work(), "Retro", "2027-01-14 09:00")})
+		}
+
+		t.Run("space marks one event, and takes the mark away", func(t *testing.T) {
+			term := openTerminal(t, busyDay()).press("space")
+
+			term.shows("1 marked", "✓")
+			term.press("space").hides("1 marked", "✓")
+		})
+
+		t.Run("A marks the day without the read-only events, and then takes the marks away", func(t *testing.T) {
+			term := openTerminal(t, busyDay()).press("A")
+
+			term.shows("2 marked", "2 events marked on Wed 13 Jan. 1 read-only, not marked.")
+			term.press("A").hides("2 marked")
+		})
+
+		t.Run("A does not mark the events of a hidden calendar", func(t *testing.T) {
+			openTerminal(t, busyDay()).press("c", "space", "esc", "A").shows("1 marked")
+		})
+
+		t.Run("a read-only event gets no mark", func(t *testing.T) {
+			term := openTerminal(t, busyDay()).press("k", "space")
+
+			term.shows("Leave is read-only")
+			term.hides("1 marked")
+		})
+
+		t.Run("marks stay in a different week, and u takes them all away", func(t *testing.T) {
+			term := openTerminal(t, busyDay()).press("A", "]")
+
+			term.shows("2 marked", "Dentist")
+			term.press("u").shows("2 marks taken away", "No marked events")
+		})
+	})
+
+	t.Run("mark the instances between two dates", func(t *testing.T) {
+		series := func() *store.Memory {
+			return store.NewMemory(calendars, append(weekdays(work(), "Stand-up", "2026-12-01", "2027-06-30"),
+				event(work(), "Review", "2027-01-19 11:00"), event(work(), "Lunch", "2027-01-14 12:00")))
+		}
+
+		t.Run("typed dates mark only the instances of that event from the first to the last date", func(t *testing.T) {
+			term := openTerminal(t, series()).press("R")
+			term.shows("Mark instances", "Every weekday", "2027-01-13", "2027-02-09", "20 instances")
+
+			term.press(strings.Split("20270118", "")...).press("tab").press(strings.Split("20270129", "")...)
+			term.shows("2027-01-18", "2027-01-29", "10 instances", "Mon 18 Jan", "Fri 29 Jan")
+			term.press("enter").shows("10 marked", "10 instances of Stand-up marked, Mon 18 Jan to Fri 29 Jan.", "10 × Stand-up")
+		})
+
+		t.Run("the arrows and the brackets move a date by a day and by a week", func(t *testing.T) {
+			openTerminal(t, series()).press("R", "up", "]", "tab", "down", "[").shows("2027-01-21", "2027-02-01")
+		})
+
+		t.Run("a long list tells how many more there are", func(t *testing.T) {
+			openTerminal(t, series()).press("R", "tab", "]").shows("25 instances", "and 5 more, the last on Tue 16 Feb 2027")
+		})
+
+		for name, c := range map[string]struct {
+			typed, problem string
+		}{
+			"a date that does not exist":   {"20270230", "2027-02-30 is not a date."},
+			"a first date after the last":  {"20280101", "The first date is after the last date."},
+			"dates that are too far apart": {"20200101", "The dates are more than two years apart."},
+		} {
+			t.Run(name+" marks nothing", func(t *testing.T) {
+				term := openTerminal(t, series()).press("R").press(strings.Split(c.typed, "")...)
+
+				term.shows(c.problem)
+				term.press("enter").shows("Mark instances")
+				term.press("esc").shows("No marked events")
+			})
+		}
+
+		t.Run("a one-time event has no instances", func(t *testing.T) {
+			openTerminal(t, series()).press("l", "j", "R").shows("Lunch is not a recurring event.")
+		})
+	})
+
+	t.Run("delete", func(t *testing.T) {
+		series := func() *store.Memory {
+			return store.NewMemory(calendars, append(weekdays(work(), "Stand-up", "2027-01-11", "2027-01-22"),
+				event(personal(), "Dentist", "2027-01-13 11:00")))
+		}
+		left := func(t *testing.T, memory *store.Memory) []string {
+			t.Helper()
+			first, _ := calendar.ParseDay("2027-01-01")
+			events, err := memory.Events(context.Background(), first, first+60)
+			require.NoError(t, err)
+			var ids []string
+			for _, e := range events {
+				ids = append(ids, e.Title+" "+e.FirstDay().Format("2"))
+			}
+			return ids
+		}
+
+		t.Run("y deletes the marked events and no others", func(t *testing.T) {
+			memory := series()
+			term := openTerminal(t, memory).press("l", "space", "l", "space", "x")
+			term.shows("Delete 2 events?", "Thu 14 Jan 2027", "Fri 15 Jan 2027", "2 of these repeat. All other instances stay.")
+
+			term.press("y").shows("2 events deleted.")
+
+			term.shows("No marked events")
+			require.Equal(t, []string{"Stand-up 11", "Stand-up 12", "Stand-up 13", "Dentist 13", "Stand-up 18",
+				"Stand-up 19", "Stand-up 20", "Stand-up 21", "Stand-up 22"}, left(t, memory))
+		})
+
+		t.Run("no other key deletes", func(t *testing.T) {
+			memory := series()
+			before := left(t, memory)
+			term := openTerminal(t, memory).press("A", "x", "enter", "d", "x", "Y")
+
+			term.shows("Delete 2 events?")
+			term.press("esc").shows("Nothing deleted. The marks stay.", "2 marked")
+			require.Equal(t, before, left(t, memory))
+		})
+
+		t.Run("space in the list keeps that event", func(t *testing.T) {
+			memory := series()
+
+			openTerminal(t, memory).press("A", "x", "j", "space", "y")
+
+			require.Contains(t, left(t, memory), "Dentist 13")
+			require.NotContains(t, left(t, memory), "Stand-up 13")
+		})
+
+		t.Run("the list warns about guests", func(t *testing.T) {
+			review := event(work(), "Review", "2027-01-13 09:00")
+			review.Guests = 4
+
+			openTerminalWith(t, store.NewMemory(calendars, []calendar.Event{review}), &hiddenCalendars{}, 80, 24).press("space", "x").
+				shows("Delete 1 event?", "1 of these have guests. The calendar service can notify them.", "There is no undo")
+		})
+
+		t.Run("an event that fails keeps its mark, and x tries again", func(t *testing.T) {
+			memory := series().Refuse("Dentist@2027-01-13 11:00", "The calendar is locked.")
+			term := openTerminal(t, memory).press("A", "x", "y")
+
+			term.shows("1 event deleted, 1 failed", "Dentist", "The calendar is locked.", "1 marked")
+			term.press("x", "y").shows("1 event deleted.")
+			require.NotContains(t, left(t, memory), "Dentist 13")
+		})
+
+		t.Run("esc stops the delete, and keeps the events that are left", func(t *testing.T) {
+			memory := &slowStore{Memory: series()}
+			term := openTerminal(t, memory).press("A", "x")
+
+			first := term.start("y")
+			next := term.receive(first)
+			term.shows("1 of 2")
+			term.start("esc")
+			term.run(next)
+
+			term.shows("1 event deleted, then you stopped the delete.", "1 marked")
+			require.Contains(t, left(t, memory.Memory), "Dentist 13")
+		})
+
+		t.Run("a read from before the delete does not bring the events back", func(t *testing.T) {
+			term := openTerminal(t, series())
+			before := term.start("r")()
+
+			term.press("j", "space", "x", "y")
+			term.send(before)
+
+			term.hides("Dentist")
+		})
+
+		t.Run("a mark goes away when its event is not in the calendar anymore", func(t *testing.T) {
+			memory := series()
+			term := openTerminal(t, memory).press("j", "space")
+			term.shows("1 marked")
+			dentist := event(personal(), "Dentist", "2027-01-13 11:00")
+			require.NoError(t, memory.Delete(context.Background(), []calendar.Event{dentist}, func(calendar.Deletion) {}))
+
+			term.press("r").shows("No marked events")
+		})
+
+		t.Run("x without marks tells how to mark", func(t *testing.T) {
+			openTerminal(t, series()).press("x").shows("Mark an event first.")
 		})
 	})
 
