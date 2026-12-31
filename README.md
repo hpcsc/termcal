@@ -1,7 +1,10 @@
 # termcal
 
-The Go module `github.com/hpcsc/termcal`. `internal/greeting` is an example package with unit tests. Replace
-it with your own packages.
+A calendar for the terminal. It shows your calendars by day and by week, and deletes many events in one step.
+`docs/mockup.html` shows how the screens look and work.
+
+termcal reads the calendars of the macOS Calendar app. To see a Google calendar, add the account in System
+Settings > Internet Accounts.
 
 ## Requirements
 
@@ -36,7 +39,8 @@ with the main branch. Set `SKIP_PREPUSH_HOOK=true` to skip the hook for one push
 
 | Path | Contents |
 | --- | --- |
-| `internal/greeting` | The example package and its unit tests. |
+| `internal/greeting` | An example package with unit tests. |
+| `docs/mockup.html` | The interactive mockup of the screens, with sample events. |
 | `hooks/pre-push`, `scripts/libs/git-hook-prepush.sh` | The pre-push hook. |
 | `.github/workflows/ci.yml` | The CI workflow. On each push, it checks the shell scripts, builds the module, and runs the unit tests and the check for vulnerabilities. |
 | `Taskfile.yml`, `Taskfile.test.yml` | The tasks. |

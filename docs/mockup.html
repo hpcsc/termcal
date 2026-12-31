@@ -1,0 +1,736 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>termcal mockup</title>
+<style>
+:root{--page:#f3f3f6;--ink:#22232c;--soft:#5c5f70;--line:#cfd0da;--button:#fff;--accent:#6b3fc4;--on-accent:#fff}
+@media (prefers-color-scheme:dark){:root{--page:#17181f;--ink:#ececf2;--soft:#a3a6b8;--line:#3a3c4a;--button:#22242e;--accent:#bd93f9;--on-accent:#17181f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+h1{font-size:20px;line-height:1.3;margin:0}
+.intro{margin:4px 0 12px;color:var(--soft)}
+.controls{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin-bottom:8px}
+.group{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.below{margin:12px 0 0}
+.label{color:var(--soft);font-size:14px}
+button{font:inherit;font-size:14px;color:var(--ink);background:var(--button);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+label{display:flex;gap:6px;align-items:center;font-size:14px;cursor:pointer}
+.caption{min-height:34px;display:flex;gap:10px;align-items:center;margin:0 0 8px;font-size:15px}
+kbd{font:600 13px/1 ui-monospace,Menlo,monospace;background:var(--button);border:1px solid var(--line);border-bottom-width:3px;border-radius:5px;padding:5px 8px;min-width:28px;text-align:center}
+.frame{background:#282a36;border-radius:8px;padding:12px;overflow-x:auto;outline:2px solid transparent;outline-offset:2px}
+.frame:focus{outline-color:var(--accent)}
+#screen{margin:0 auto;width:max-content;cursor:default;user-select:none;color:#f8f8f2;font-family:"JetBrains Mono","SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;font-variant-ligatures:none;white-space:pre}
+#screen div{height:var(--lh);white-space:pre}
+#screen span,#screen i{display:inline-block;height:var(--lh);line-height:var(--lh);vertical-align:top;font-style:normal;white-space:pre}
+#screen i{width:var(--cw);text-align:center;letter-spacing:0;overflow:visible}
+#screen i.g{position:relative;color:transparent;background-repeat:no-repeat;background-position:center;overflow:hidden}
+.g.h{background-image:linear-gradient(var(--c),var(--c));background-size:100% 1px}
+.g.hh{background-image:linear-gradient(var(--c),var(--c));background-size:100% 3px}
+.g.v{background-image:linear-gradient(var(--c),var(--c));background-size:1px 100%}
+#screen i.g.bar{background-image:linear-gradient(var(--c),var(--c));background-size:40% 100%;background-position:left}
+.g.corner::after{content:"";position:absolute;width:50%;height:50%;border:0 solid var(--c)}
+.g.tl::after{left:50%;top:50%;border-width:1px 0 0 1px;border-top-left-radius:5px}
+.g.tr::after{right:calc(50% - 1px);top:50%;border-width:1px 1px 0 0;border-top-right-radius:5px}
+.g.bl::after{left:50%;bottom:calc(50% - 1px);border-width:0 0 1px 1px;border-bottom-left-radius:5px}
+.g.br::after{right:calc(50% - 1px);bottom:calc(50% - 1px);border-width:0 1px 1px 0;border-bottom-right-radius:5px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style>
+</head>
+<body>
+<main>
+  <h1>termcal mockup</h1>
+  <p class="intro">All events are samples. This page does not read or change your calendar. Play an example, or click the screen and use the keys. Press <b>?</b> to see all keys.</p>
+  <div class="controls">
+    <div class="group" id="examples"><span class="label">Examples</span></div>
+  </div>
+  <p class="caption" id="caption"></p>
+  <div class="frame" id="frame" tabindex="0" role="application" aria-label="termcal terminal screen"><div id="screen" aria-hidden="true"></div></div>
+  <div class="controls below">
+    <div class="group">
+      <span class="label">Terminal size</span>
+      <button data-size="120x36">120 × 36</button>
+      <button data-size="80x24">80 × 24</button>
+    </div>
+    <label><input type="checkbox" id="fail"> Make one delete fail</label>
+    <button id="reset">Reset the sample events</button>
+  </div>
+  <div class="sr" id="live" aria-live="polite"></div>
+</main>
+<script>
+const C={bg:'#282a36',fg:'#f8f8f2',dim:'#a6aac0',faint:'#5d6180',row:'#44475a',rowOff:'#343746',pink:'#ff79c6',red:'#ff6e6e',green:'#50fa7b',yellow:'#f1fa8c',purple:'#bd93f9',cyan:'#8be9fd',orange:'#ffb86c',blue:'#8fa8f0'};
+
+const dayOf=s=>Date.parse(s+'T00:00:00Z')/864e5;
+const dateOf=n=>new Date(n*864e5);
+const iso=n=>dateOf(n).toISOString().slice(0,10);
+const weekday=n=>(dateOf(n).getUTCDay()+6)%7;
+const monday=n=>n-weekday(n);
+const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const dom=n=>dateOf(n).getUTCDate();
+const month=n=>MONTHS[dateOf(n).getUTCMonth()];
+const year=n=>dateOf(n).getUTCFullYear();
+const shortDay=n=>`${DAYS[weekday(n)].slice(0,3)} ${String(dom(n)).padStart(2)} ${month(n).slice(0,3)}`;
+const longDay=n=>`${DAYS[weekday(n)]} ${dom(n)} ${month(n)} ${year(n)}`;
+const clock=m=>`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
+const count=(n,one,many=one+'s')=>`${n} ${n===1?one:many}`;
+const cut=(s,w)=>s.length<=w?s:w<1?'':s.slice(0,w-1)+'…';
+const pad=(s,w)=>cut(s,w).padEnd(w);
+
+const TODAY=dayOf('2027-01-13');
+const CALENDARS=[
+  {id:'work',name:'Work',account:'Work account',colour:C.cyan},
+  {id:'oncall',name:'On-call',account:'Work account',colour:C.orange},
+  {id:'leave',name:'Team leave',account:'Work account',colour:C.yellow,readOnly:true},
+  {id:'personal',name:'Personal',account:'Personal account',colour:C.green},
+  {id:'family',name:'Family',account:'Personal account',colour:C.purple},
+  {id:'holidays',name:'Holidays',account:'Personal account',colour:C.blue,readOnly:true},
+];
+const calendarOf=e=>CALENDARS.find(c=>c.id===e.calendar);
+
+function sampleEvents(){
+  const first=dayOf('2026-11-30'),last=dayOf('2027-06-30'),events=[];
+  const at=t=>{const[h,m]=t.split(':');return h*60+ +m};
+  const repeat=(calendar,title,rule,days,start,end,guests=0,organizer='you',everySecond=null)=>{
+    for(let n=first;n<=last;n++){
+      if(!days.includes(weekday(n)))continue;
+      if(everySecond!==null&&Math.floor((n-first)/7)%2!==everySecond)continue;
+      events.push({id:`${title}@${n}`,series:`${calendar}/${title}`,rule,calendar,title,day:n,span:1,start:at(start),end:at(end),guests,organizer});
+    }
+  };
+  const once=(calendar,title,date,start,end,guests=0,organizer='you')=>
+    events.push({id:`${title}@${date}`,calendar,title,day:dayOf(date),span:1,start:at(start),end:at(end),guests,organizer});
+  const allDay=(calendar,title,date,span=1)=>
+    events.push({id:`${title}@${date}`,calendar,title,day:dayOf(date),span,allDay:true,start:-1,end:-1,guests:0,organizer:'you'});
+  repeat('work','Stand-up','Every weekday',[0,1,2,3,4],'09:30','09:45',6,'Priya');
+  repeat('work','Weekly planning','Every Monday',[0],'10:00','11:00',8);
+  repeat('work','One-to-one','Every Wednesday',[2],'14:00','14:30',1,'Sam');
+  repeat('work','Focus time','Every Tuesday and Thursday',[1,3],'13:00','15:00');
+  repeat('work','Retro','Every second Friday',[4],'14:00','15:00',6,'Priya',0);
+  repeat('work','Demo','Every second Friday',[4],'14:00','15:00',14,'Lena',1);
+  repeat('oncall','Handover','Every Monday',[0],'09:00','09:15',3,'Tom');
+  repeat('family','School pickup','Every weekday',[0,1,2,3,4],'15:30','16:00');
+  repeat('family','Swimming','Every Saturday',[5],'11:30','12:15');
+  repeat('personal','Gym','Every Tuesday and Thursday',[1,3],'18:30','19:30');
+  once('work','Budget review','2027-01-12','11:00','12:00',4,'Lena');
+  once('work','Vendor call','2027-01-13','11:00','11:45',3);
+  once('work','Design review','2027-01-14','10:00','11:00',5);
+  once('work','Interview','2027-01-14','12:00','13:00',2,'Lena');
+  once('work','Release check','2027-01-14','16:30','17:00',4);
+  once('personal','Dentist','2027-01-14','11:15','11:45');
+  once('personal','Dinner','2027-01-15','19:30','21:30');
+  once('personal','Car service','2027-01-16','09:00','10:00');
+  once('family','Lunch with parents','2027-01-17','12:30','14:30');
+  once('work','Architecture talk','2027-01-20','16:30','17:30',22,'Tom');
+  once('personal','Haircut','2027-01-23','10:00','10:45');
+  allDay('leave','Ana on leave','2027-01-13',3);
+  allDay('leave','Tom on leave','2027-01-25',5);
+  allDay('holidays','Australia Day','2027-01-26');
+  allDay('work','Team offsite','2027-02-03',2);
+  return events;
+}
+
+let S,cols=120,rows=36,screen,failNext=false,timer=null;
+function reset(){
+  clearInterval(timer);
+  S={view:'week',day:TODAY,index:0,time:570,hidden:new Set(),marks:new Set(),focus:'events',calendar:0,overlay:null,message:null,events:sampleEvents()};
+  keepTime();
+}
+
+const inOrder=(a,b)=>a.day-b.day||a.start-b.start||a.title.localeCompare(b.title);
+const eventsOn=n=>S.events.filter(e=>e.day<=n&&n<e.day+e.span&&!S.hidden.has(e.calendar)).sort((a,b)=>a.start-b.start||a.title.localeCompare(b.title));
+const cursor=()=>eventsOn(S.day)[S.index];
+const marked=()=>S.events.filter(e=>S.marks.has(e.id)).sort(inOrder);
+const instances=o=>S.events.filter(e=>e.series===o.event.series&&e.day>=o.dates[0]&&e.day<=o.dates[1]).sort(inOrder);
+const say=(text,colour=C.dim)=>S.message={text,colour};
+
+function keepTime(){
+  const list=eventsOn(S.day);
+  S.index=0;
+  list.forEach((e,i)=>{if(Math.abs(e.start-S.time)<Math.abs(list[S.index].start-S.time))S.index=i});
+}
+function goTo(day){S.day=day;keepTime()}
+function moveEvent(by){
+  const list=eventsOn(S.day);
+  if(!list.length)return;
+  S.index=Math.max(0,Math.min(list.length-1,S.index+by));
+  S.time=list[S.index].start;
+}
+
+function newScreen(){
+  const cells=Array.from({length:rows},()=>Array.from({length:cols},()=>({ch:' ',fg:C.fg,bg:'',bold:false,hit:null})));
+  const put=(x,y,text,{fg=C.fg,bg,bold=false,hit}={})=>{
+    for(const ch of text){
+      const cell=cells[y]?.[x++];
+      if(!cell)continue;
+      cell.ch=ch;cell.fg=fg;cell.bold=bold;
+      if(bg!==undefined)cell.bg=bg;
+      if(hit)cell.hit=hit;
+    }
+    return x;
+  };
+  const area=(x,y,w,h,change)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)if(cells[j]?.[i])change(cells[j][i])};
+  const clear=(x,y,w,h)=>area(x,y,w,h,c=>Object.assign(c,{ch:' ',fg:C.fg,bg:'',bold:false,hit:null}));
+  const back=(x,y,w,h,bg)=>area(x,y,w,h,c=>c.bg=bg);
+  const hit=(x,y,w,h,fn)=>area(x,y,w,h,c=>c.hit=fn);
+  const box=(x,y,w,h,title,note='',colour=C.faint)=>{
+    clear(x,y,w,h);
+    const st={fg:colour};
+    put(x,y,'╭'+'─'.repeat(w-2)+'╮',st);
+    for(let j=y+1;j<y+h-1;j++){put(x,j,'│',st);put(x+w-1,j,'│',st)}
+    put(x,y+h-1,'╰'+'─'.repeat(w-2)+'╯',st);
+    put(x+2,y,` ${cut(title,w-6)} `,{fg:colour===C.faint?C.fg:colour,bold:true});
+    if(note&&title.length+note.length+10<w)put(x+w-note.length-4,y,` ${note} `,{fg:C.dim});
+  };
+  return{cells,put,clear,back,hit,box};
+}
+
+const KEY_OF={space:' ',enter:'Enter',esc:'Escape',tab:'Tab','↑':'ArrowUp','↓':'ArrowDown'};
+function keysLine(x,y,items,max=cols){
+  for(const[keys,text]of items){
+    const width=keys.join(' ').length+1+text.length;
+    if(x+width>max)break;
+    const pressOf=k=>()=>press(KEY_OF[k]||k);
+    let at=x;
+    for(const k of keys){screen.put(at,y,k,{bold:true,hit:pressOf(k)});at+=k.length+1}
+    screen.put(at,y,text,{fg:C.dim});
+    if(keys.length===1)screen.hit(x,y,width,1,pressOf(keys[0]));
+    x+=width+3;
+  }
+}
+
+function drawCalendars(x,y,w){
+  const accounts=[...new Set(CALENDARS.map(c=>c.account))];
+  const h=CALENDARS.length+accounts.length*2+1;
+  const on=S.focus==='calendars';
+  screen.box(x,y,w,h,'Calendars',on?'':'c',on?C.purple:C.faint);
+  let j=y+1;
+  accounts.forEach((account,a)=>{
+    if(a)j++;
+    screen.put(x+2,j++,account,{fg:C.dim});
+    CALENDARS.forEach((c,i)=>{
+      if(c.account!==account)return;
+      const off=S.hidden.has(c.id);
+      screen.put(x+2,j,off?'○':'●',{fg:off?C.faint:c.colour});
+      screen.put(x+4,j,cut(c.name,w-16),{fg:off?C.dim:C.fg});
+      if(c.readOnly)screen.put(x+w-11,j,'read-only',{fg:C.dim});
+      if(on&&S.calendar===i)screen.back(x+1,j,w-2,1,C.row);
+      screen.hit(x+1,j,w-2,1,()=>{S.calendar=i;toggleCalendar()});
+      j++;
+    });
+  });
+  return h;
+}
+
+function drawMarked(x,y,w,h){
+  const list=marked();
+  screen.box(x,y,w,h,'Marked',list.length?String(list.length):'',list.length?C.pink:C.faint);
+  if(!list.length){screen.put(x+2,y+1,'No marked events',{fg:C.dim});return}
+  const groups=new Map();
+  for(const e of list){const k=e.series||e.id;groups.set(k,[...(groups.get(k)||[]),e])}
+  const lines=[...groups.values()].map(g=>g.length>1?[`${g.length} ×`,g[0]]:[shortDay(g[0].day).slice(0,6),g[0]]);
+  const room=h-2;
+  lines.slice(0,lines.length>room?room-1:room).forEach(([left,e],i)=>{
+    screen.put(x+2,y+1+i,left.padStart(6),{fg:C.pink});
+    screen.put(x+9,y+1+i,cut(e.title,w-11),{fg:S.hidden.has(e.calendar)?C.dim:C.fg});
+  });
+  if(lines.length>room)screen.put(x+2,y+h-2,`and ${lines.length-room+1} more`,{fg:C.dim});
+}
+
+function select(day,index){return()=>{S.focus='events';S.day=day;S.index=index;S.time=eventsOn(day)[index].start}}
+
+function drawWeek(x,y,w,h){
+  const start=monday(S.day),inner=w-2,base=Math.floor((inner-6)/7);
+  let extra=(inner-6)-base*7,cx=x+1;
+  for(let d=0;d<7;d++){
+    const n=start+d,cw=base+(extra-->0?1:0),here=n===S.day;
+    const label=`${DAYS[d].slice(0,3)} ${dom(n)}`;
+    screen.put(cx+1,y+1,n===TODAY?` ${label} `:label,n===TODAY?{fg:C.bg,bg:C.purple,bold:true}:{fg:here?C.fg:C.dim,bold:here});
+    screen.put(cx,y+2,(here?'━':'─').repeat(cw),{fg:here?C.purple:C.faint});
+    screen.hit(cx,y+1,cw,h-2,()=>{S.focus='events';goTo(n)});
+    if(d<6)for(let j=y+1;j<y+h-1;j++)screen.put(cx+cw,j,'│',{fg:C.faint});
+    drawColumn(cx,y+3,cw,h-4,n,here);
+    cx+=cw+1;
+  }
+}
+
+function drawColumn(x,y,w,h,n,here){
+  const list=eventsOn(n),size=e=>e.allDay?1:2;
+  const window=from=>{
+    let used=from?1:0,to=from;
+    while(to<list.length&&used+size(list[to])+(to<list.length-1?1:0)<=h)used+=size(list[to++]);
+    return to;
+  };
+  let from=0;
+  if(here)while(from<S.index&&window(from)<=S.index)from++;
+  const to=window(from);
+  let j=y;
+  if(from)screen.put(x+1,j++,cut(`↑ ${from} more`,w-1),{fg:C.dim});
+  for(let i=from;i<to;i++){
+    const e=list[i],c=calendarOf(e),on=S.marks.has(e.id),st=on?{fg:C.pink,bold:true}:{};
+    if(on)screen.put(x,j,'✓',{fg:C.bg,bg:C.pink,bold:true});
+    else screen.put(x,j,'▌',{fg:c.colour});
+    if(e.allDay)screen.put(x+2,j,cut(e.title,w-2),on?st:{fg:c.colour});
+    else{
+      screen.put(x+2,j,clock(e.start),on?st:{fg:C.dim});
+      if(e.series)screen.put(x+8,j,'↻',{fg:on?C.pink:C.dim});
+      screen.put(x,j+1,'▌',{fg:on?C.pink:c.colour});
+      screen.put(x+2,j+1,cut(e.title,w-2),st);
+    }
+    if(here&&i===S.index)screen.back(x+1,j,w-1,size(e),S.focus==='events'?C.row:C.rowOff);
+    screen.hit(x,j,w,size(e),select(n,i));
+    j+=size(e);
+  }
+  if(to<list.length)screen.put(x+1,j,cut(`↓ ${list.length-to} more`,w-1),{fg:C.dim});
+}
+
+function drawDay(x,y,w,h){
+  const start=monday(S.day),step=Math.floor((w-4)/7);
+  for(let d=0;d<7;d++){
+    const n=start+d,here=n===S.day,cx=x+2+d*step;
+    const label=` ${DAYS[d].slice(0,3)} ${dom(n)} `;
+    screen.put(cx,y+1,label,here?{fg:C.bg,bg:C.purple,bold:true}:{fg:n===TODAY?C.purple:C.dim,bold:n===TODAY});
+    screen.hit(cx,y+1,step,1,()=>{S.focus='events';goTo(n)});
+  }
+  screen.put(x+1,y+2,'─'.repeat(w-2),{fg:C.faint});
+  const list=eventsOn(S.day),room=h-4;
+  if(!list.length){screen.put(x+3,y+3,'No events on this day',{fg:C.dim});return}
+  const from=Math.max(0,Math.min(S.index-Math.floor(room/2),list.length-room)),right=x+w-2;
+  list.slice(from,from+room).forEach((e,k)=>{
+    const i=from+k,j=y+3+k,c=calendarOf(e),on=S.marks.has(e.id),st=on?{fg:C.pink,bold:true}:{};
+    if(i===S.index)screen.back(x+1,j,w-2,1,S.focus==='events'?C.row:C.rowOff);
+    if(on)screen.put(x+2,j,'✓',{fg:C.bg,bg:C.pink,bold:true});
+    screen.put(x+4,j,'▌',{fg:c.colour});
+    screen.put(x+6,j,e.allDay?'all day':`${clock(e.start)}–${clock(e.end)}`,on?st:{fg:C.dim});
+    screen.put(x+19,j,cut(e.title,w-48),st);
+    if(e.series)screen.put(right-26,j,'↻',{fg:C.dim});
+    if(e.guests)screen.put(right-23,j,count(e.guests,'guest').padStart(9),{fg:C.dim});
+    screen.put(right-11,j,cut(c.name,11),{fg:c.colour});
+    screen.hit(x+1,j,w-2,1,select(S.day,i));
+  });
+}
+
+const timeText=e=>e.allDay?(e.span>1?`all day, ${e.span} days`:'all day'):`${clock(e.start)}–${clock(e.end)}`;
+
+function drawDetail(x,y,w,h){
+  const e=cursor();
+  screen.box(x,y,w,h,'Event');
+  if(!e){screen.put(x+2,y+1,'No event under the cursor',{fg:C.dim});return}
+  const c=calendarOf(e);
+  let at=screen.put(x+2,y+1,cut(e.title,w-20),{bold:true});
+  if(S.marks.has(e.id))screen.put(at+2,y+1,' marked ',{fg:C.bg,bg:C.pink,bold:true});
+  screen.put(x+2,y+2,`${longDay(e.day)}, ${timeText(e)}`,{fg:C.dim});
+  at=screen.put(x+2,y+3,'● ',{fg:c.colour});
+  at=screen.put(at,y+3,c.name);
+  screen.put(at,y+3,cut(` in ${c.account}${c.readOnly?', read-only':''}${e.guests?`, ${count(e.guests,'guest')}, organizer: ${e.organizer}`:''}`,w-4-c.name.length),{fg:C.dim});
+  screen.put(x+2,y+4,cut(e.series?`↻ ${e.rule}. R marks the instances between two dates.`:'Not a recurring event',w-4),{fg:C.dim});
+}
+
+function middle(w,h){return[Math.floor((cols-w)/2),Math.max(0,Math.floor((rows-h)/2))]}
+
+const HELP=[
+  ['Move'],['h l','the day before, and the next day'],['j k','the next event, and the one before'],['[ ]','the week before, and the next week'],['t','today'],
+  ['See'],['w d','week view and day view'],['c','calendars: space shows or hides one'],
+  ['Mark'],['space','mark the event, or take the mark away'],['A','mark all visible events of the day'],['R','mark the instances between two dates'],['u','take all marks away'],
+  ['Delete'],['x','check the marked events, then delete them'],
+];
+
+const OVERLAYS={
+  help:{
+    draw(){
+      const w=Math.min(62,cols-4),h=HELP.length+2,[x,y]=middle(w,h);
+      screen.box(x,y,w,h,'Keys','any key closes',C.cyan);
+      HELP.forEach(([k,text],i)=>{
+        if(!text)screen.put(x+2,y+1+i,k,{fg:C.purple,bold:true});
+        else{screen.put(x+3,y+1+i,k,{bold:true});screen.put(x+11,y+1+i,cut(text,w-13),{fg:C.dim})}
+      });
+    },
+    press(){S.overlay=null},
+  },
+  range:{
+    draw(o){
+      const w=68,list=instances(o),wrong=o.dates[0]>o.dates[1],shown=list.slice(0,20);
+      const lines=Math.ceil(shown.length/5),h=12+Math.max(1,lines)+(list.length>20?1:0),[x,y]=middle(w,Math.min(h,rows));
+      screen.box(x,y,w,h,'Mark instances',o.event.rule,C.purple);
+      screen.put(x+3,y+2,cut(o.event.title,40),{bold:true});
+      ['From','To'].forEach((label,i)=>{
+        const fx=x+3+i*30,on=o.field===i,typing=on&&o.typed;
+        const text=typing?o.typed.padEnd(8,'_').replace(/^(.{4})(..)(..)$/,'$1-$2-$3'):iso(o.dates[i]);
+        screen.put(fx,y+4,label,{fg:C.dim});
+        screen.put(fx+5,y+4,` ${text} `,on?{fg:C.bg,bg:C.purple,bold:true}:{bg:C.row});
+        if(!typing)screen.put(fx+18,y+4,DAYS[weekday(o.dates[i])],{fg:C.dim});
+        screen.hit(fx,y+4,28,1,()=>{o.field=i;o.typed=''});
+      });
+      keysLine(x+3,y+6,[[['tab'],'other date'],[['↑','↓'],'one day'],[['[',']'],'one week'],[['0–9'],'type a date']],x+w-1);
+      let j=y+8;
+      if(o.error||wrong)screen.put(x+3,j,o.error||'The first date is after the last date.',{fg:C.red});
+      else{
+        screen.put(x+3,j,count(list.length,'instance'),{fg:C.pink,bold:true});
+        shown.forEach((e,i)=>screen.put(x+3+(i%5)*12,j+1+Math.floor(i/5),shortDay(e.day),{fg:S.marks.has(e.id)?C.pink:C.fg}));
+        if(list.length>20)screen.put(x+3,j+1+lines,`and ${list.length-20} more, until ${shortDay(list.at(-1).day)}`,{fg:C.dim});
+      }
+      keysLine(x+3,y+h-2,[[['enter'],`mark ${count(wrong?0:list.length,'instance')}`],[['esc'],'close']],x+w-1);
+    },
+    press(key,o){
+      const by={ArrowUp:1,k:1,ArrowDown:-1,j:-1,']':7,'[':-7}[key];
+      o.error='';
+      if(key==='Escape')S.overlay=null;
+      else if(['Tab','ArrowLeft','ArrowRight','h','l'].includes(key)){o.field=1-o.field;o.typed=''}
+      else if(by){o.dates[o.field]+=by;o.typed=''}
+      else if(key==='Backspace')o.typed=o.typed.slice(0,-1);
+      else if(/^\d$/.test(key)){
+        o.typed+=key;
+        if(o.typed.length<8)return;
+        const text=o.typed.replace(/^(.{4})(..)(..)$/,'$1-$2-$3'),n=dayOf(text);
+        o.typed='';
+        if(Number.isNaN(n)||iso(n)!==text)o.error=`${text} is not a date.`;
+        else o.dates[o.field]=n;
+      }
+      else if(key==='Enter'&&!o.typed){
+        const list=instances(o);
+        if(!list.length||o.dates[0]>o.dates[1])return;
+        list.forEach(e=>S.marks.add(e.id));
+        S.overlay=null;
+        say(`${count(list.length,'instance')} of ${o.event.title} marked, ${shortDay(list[0].day)} to ${shortDay(list.at(-1).day)}.`,C.pink);
+      }
+    },
+  },
+  confirm:{
+    draw(o){
+      const list=marked(),recurring=list.filter(e=>e.series).length,guests=list.filter(e=>e.guests).length;
+      const notes=[];
+      if(recurring)notes.push([`↻ ${recurring} of these repeat. All other instances stay.`,C.fg]);
+      if(guests)notes.push([`! ${count(guests,'event has','events have')} guests. Google decides whether to notify them.`,C.yellow]);
+      notes.push(['There is no undo.',C.dim]);
+      const w=Math.min(84,cols-4),room=Math.min(list.length,rows-notes.length-10),h=room+notes.length+6,[x,y]=middle(w,h);
+      o.index=Math.min(o.index,list.length-1);
+      const from=Math.max(0,Math.min(o.index-Math.floor(room/2),list.length-room));
+      screen.box(x,y,w,h,`Delete ${count(list.length,'event')}?`,list.length>room?`${o.index+1} of ${list.length}`:'',C.red);
+      list.slice(from,from+room).forEach((e,k)=>{
+        const j=y+2+k,c=calendarOf(e),right=x+w-3;
+        if(from+k===o.index)screen.back(x+1,j,w-2,1,C.row);
+        screen.put(x+2,j,'▌',{fg:c.colour});
+        screen.put(x+4,j,shortDay(e.day),{fg:C.dim});
+        screen.put(x+16,j,e.allDay?(e.span>1?`${e.span} days`:'all day'):clock(e.start),{fg:C.dim});
+        screen.put(x+25,j,cut(e.title,w-54));
+        if(e.series)screen.put(right-24,j,'↻',{fg:C.dim});
+        if(e.guests)screen.put(right-21,j,count(e.guests,'guest').padStart(9),{fg:C.dim});
+        screen.put(right-10,j,cut(c.name,11),{fg:c.colour});
+        screen.hit(x+1,j,w-2,1,()=>{o.index=from+k});
+      });
+      notes.forEach(([text,fg],i)=>screen.put(x+2,y+3+room+i,cut(text,w-4),{fg}));
+      keysLine(x+2,y+h-2,[[['y'],'delete'],[['space'],'keep this event'],[['j','k'],'move'],[['esc'],'go back']],x+w-1);
+    },
+    press(key,o){
+      const list=marked();
+      if(key==='Escape'||key==='n'){S.overlay=null;say('Nothing deleted. The marks stay.')}
+      else if(key==='j'||key==='ArrowDown')o.index=Math.min(list.length-1,o.index+1);
+      else if(key==='k'||key==='ArrowUp')o.index=Math.max(0,o.index-1);
+      else if(key===' '){S.marks.delete(list[o.index].id);if(list.length===1){S.overlay=null;say('No marked events are left.')}}
+      else if(key==='y')deleteMarked(list);
+    },
+  },
+  progress:{
+    draw(o){
+      const w=54,[x,y]=middle(w,5),full=Math.round((w-6)*o.done/o.total);
+      screen.box(x,y,w,5,'Delete',`${o.done} of ${o.total}`,C.red);
+      screen.put(x+3,y+2,' '.repeat(w-6),{bg:C.row});
+      screen.put(x+3,y+2,' '.repeat(full),{bg:C.pink});
+    },
+    press(){},
+  },
+  failed:{
+    draw(o){
+      const w=Math.min(74,cols-4),h=o.events.length+7,[x,y]=middle(w,h);
+      screen.box(x,y,w,h,`${count(o.deleted,'event')} deleted, ${o.events.length} failed`,'',C.red);
+      o.events.forEach((e,i)=>{
+        const at=screen.put(x+3,y+2+i,`${shortDay(e.day)}  ${cut(e.title,20)}  `);
+        screen.put(at,y+2+i,cut('macOS did not save the change.',x+w-2-at),{fg:C.red});
+      });
+      screen.put(x+3,y+3+o.events.length,'The failed events are still marked.',{fg:C.dim});
+      keysLine(x+3,y+h-2,[[['x'],'try again'],[['esc'],'close']],x+w-1);
+    },
+    press(key){
+      if(key==='x')S.overlay={name:'confirm',index:0};
+      else if(key==='Escape'||key==='Enter')S.overlay=null;
+    },
+  },
+};
+
+function deleteMarked(list){
+  const failed=failNext?[list[0]]:[];
+  failNext=false;document.getElementById('fail').checked=false;
+  const o=S.overlay={name:'progress',done:0,total:list.length};
+  timer=setInterval(()=>{
+    const e=list[o.done++];
+    if(!failed.includes(e)){S.events=S.events.filter(other=>other!==e);S.marks.delete(e.id)}
+    if(o.done===o.total){
+      clearInterval(timer);
+      const deleted=o.total-failed.length;
+      S.overlay=failed.length?{name:'failed',events:failed,deleted}:null;
+      say(`${count(deleted,'event')} deleted. macOS sends the change to Google at the next sync.`,C.green);
+      keepTime();
+    }
+    draw();
+  },Math.min(90,1400/list.length));
+}
+
+function toggleCalendar(){
+  const c=CALENDARS[S.calendar],show=S.hidden.has(c.id);
+  show?S.hidden.delete(c.id):S.hidden.add(c.id);
+  keepTime();
+  say(`${c.name} is ${show?'visible':'hidden'}.`);
+}
+
+function markEvent(){
+  const e=cursor();
+  if(!e)return;
+  const c=calendarOf(e);
+  if(c.readOnly)return say(`${c.name} is read-only. You cannot delete its events.`,C.yellow);
+  S.marks.has(e.id)?S.marks.delete(e.id):S.marks.add(e.id);
+}
+
+function markDay(){
+  const list=eventsOn(S.day),writable=list.filter(e=>!calendarOf(e).readOnly),skipped=list.length-writable.length;
+  if(!writable.length)return say('This day has no events that you can delete.',C.yellow);
+  if(writable.every(e=>S.marks.has(e.id))){
+    writable.forEach(e=>S.marks.delete(e.id));
+    return say(`Marks taken away from ${shortDay(S.day).trim()}.`);
+  }
+  writable.forEach(e=>S.marks.add(e.id));
+  say(`${count(writable.length,'event')} marked on ${shortDay(S.day)}.${skipped?` ${skipped} read-only, not marked.`:''}`,C.pink);
+}
+
+function openRange(){
+  const e=cursor();
+  if(!e)return;
+  if(!e.series)return say(`${e.title} is not a recurring event. Use space to mark it.`,C.yellow);
+  if(calendarOf(e).readOnly)return say(`${calendarOf(e).name} is read-only.`,C.yellow);
+  S.overlay={name:'range',event:e,dates:[e.day,e.day+27],field:0,typed:'',error:''};
+}
+
+function pressCalendars(key){
+  if(key==='j'||key==='ArrowDown')S.calendar=Math.min(CALENDARS.length-1,S.calendar+1);
+  else if(key==='k'||key==='ArrowUp')S.calendar=Math.max(0,S.calendar-1);
+  else if(key===' ')toggleCalendar();
+  else if(['c','l','Escape','Enter','ArrowRight'].includes(key))S.focus='events';
+  else if(key==='?')S.overlay={name:'help'};
+}
+
+const EVENT_KEYS={
+  h:()=>goTo(S.day-1),l:()=>goTo(S.day+1),j:()=>moveEvent(1),k:()=>moveEvent(-1),
+  '[':()=>goTo(S.day-7),']':()=>goTo(S.day+7),t:()=>goTo(TODAY),
+  w:()=>{S.view='week'},d:()=>{S.view='day'},
+  c:()=>{S.focus='calendars'},' ':markEvent,A:markDay,R:openRange,
+  u:()=>{const n=S.marks.size;S.marks.clear();say(n?`${count(n,'mark')} taken away.`:'No marked events.')},
+  x:()=>{if(S.marks.size)S.overlay={name:'confirm',index:0};else say('Mark an event first. Space marks the event under the cursor.',C.yellow)},
+  '?':()=>{S.overlay={name:'help'}},
+  q:()=>say('In the real tool, q quits.'),
+};
+Object.assign(EVENT_KEYS,{ArrowLeft:EVENT_KEYS.h,ArrowRight:EVENT_KEYS.l,ArrowDown:EVENT_KEYS.j,ArrowUp:EVENT_KEYS.k,Enter:EVENT_KEYS.d,Escape:EVENT_KEYS.w});
+
+function press(key){
+  S.message=null;
+  if(S.overlay)OVERLAYS[S.overlay.name].press(key,S.overlay);
+  else if(S.focus==='calendars')pressCalendars(key);
+  else EVENT_KEYS[key]?.();
+  draw();
+}
+
+function title(){
+  if(S.view==='day')return longDay(S.day);
+  const a=monday(S.day),b=a+6;
+  if(month(a)===month(b))return`${dom(a)}–${dom(b)} ${month(b)} ${year(b)}`;
+  return`${dom(a)} ${month(a)}${year(a)===year(b)?'':' '+year(a)} – ${dom(b)} ${month(b)} ${year(b)}`;
+}
+
+function draw(){
+  screen=newScreen();
+  const side=cols>=110?28:0,detail=rows>=30?6:0,mainHeight=rows-3-detail,w=cols-side;
+  let x=screen.put(1,0,'termcal',{fg:C.purple,bold:true})+3;
+  for(const[view,label]of[['week',' Week '],['day',' Day ']]){
+    const at=x;
+    x=screen.put(x,0,label,S.view===view?{fg:C.bg,bg:C.purple,bold:true}:{fg:C.dim})+1;
+    screen.hit(at,0,label.length,1,()=>{S.view=view});
+  }
+  if(S.hidden.size&&!side)screen.put(x+2,0,count(S.hidden.size,'hidden calendar'),{fg:C.dim});
+  if(S.marks.size){const t=` ${S.marks.size} marked `;screen.put(cols-t.length-1,0,t,{fg:C.bg,bg:C.pink,bold:true})}
+
+  if(side){const h=drawCalendars(0,1,side);drawMarked(0,1+h,side,rows-3-h)}
+  screen.box(side,1,w,mainHeight,title(),S.day===TODAY?'today':'',S.focus==='events'?C.purple:C.faint);
+  (S.view==='week'?drawWeek:drawDay)(side,1,w,mainHeight);
+  if(detail)drawDetail(side,1+mainHeight,w,detail);
+
+  const e=cursor(),source='macOS Calendar';
+  if(S.message)screen.put(1,rows-2,cut(S.message.text,cols-2),{fg:S.message.colour});
+  else if(!detail&&e)screen.put(1,rows-2,cut(`${e.title}, ${timeText(e)}, ${e.series?e.rule.toLowerCase():'one time'}${e.guests?', '+count(e.guests,'guest'):''}`,cols-source.length-4),{fg:C.dim});
+  if((S.message?.text.length||0)+source.length+4<cols)screen.put(cols-source.length-1,rows-2,source,{fg:C.faint});
+  keysLine(1,rows-1,S.focus==='calendars'
+    ?[[['space'],'show or hide'],[['j','k'],'move'],[['esc'],'back to events'],[['?'],'keys']]
+    :[[['space'],'mark'],[['A'],'day'],[['R'],'instances'],[['x'],'delete'],[['c'],'calendars'],[['?'],'keys'],[['h','l'],'day'],[['j','k'],'event'],[['[',']'],'week'],[[S.view==='week'?'d':'w'],S.view==='week'?'day view':'week view']]);
+
+  if(!side&&S.focus==='calendars')drawCalendars(0,1,30);
+  if(S.overlay){screen.hit(0,0,cols,rows,S.overlay.name==='help'?()=>press('Escape'):null);OVERLAYS[S.overlay.name].draw(S.overlay)}
+  paint();
+  document.getElementById('live').textContent=S.message?.text||(S.overlay?'':e?`${e.title}, ${longDay(e.day)}, ${timeText(e)}${S.marks.has(e.id)?', marked':''}`:'');
+}
+
+const GLYPHS={'─':'h','━':'hh','│':'v','▌':'bar','╭':'corner tl','╮':'corner tr','╰':'corner bl','╯':'corner br'};
+const escapeText=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function paint(){
+  const html=screen.cells.map(row=>{
+    let out='',i=0;
+    while(i<row.length){
+      const a=row[i];
+      let body='';
+      while(i<row.length&&row[i].fg===a.fg&&row[i].bg===a.bg&&row[i].bold===a.bold){
+        const ch=row[i++].ch;
+        body+=GLYPHS[ch]?`<i class="g ${GLYPHS[ch]}">${ch}</i>`:ch>'~'?`<i>${ch}</i>`:escapeText(ch);
+      }
+      out+=`<span style="color:${a.fg};--c:${a.fg}${a.bg?`;background:${a.bg}`:''}${a.bold?';font-weight:700':''}">${body}</span>`;
+    }
+    return`<div>${out}</div>`;
+  }).join('');
+  document.getElementById('screen').innerHTML=html;
+}
+
+const frame=document.getElementById('frame'),view=document.getElementById('screen');
+let cellWidth=8,cellHeight=18;
+function fit(){
+  const probe=document.createElement('span');
+  probe.textContent='0'.repeat(100);
+  view.style.cssText='font-size:100px;letter-spacing:0';
+  view.replaceChildren(probe);
+  const ratio=probe.getBoundingClientRect().width/1e4,lineRatio=1.3;
+  const below=document.querySelector('.below').offsetHeight+60,top=frame.getBoundingClientRect().top+scrollY;
+  const byWidth=(frame.clientWidth-24)/cols/ratio,byHeight=(innerHeight-top-below)/rows/lineRatio;
+  const least=innerWidth<760?10:12;
+  cellWidth=Math.floor(Math.max(least,Math.min(16,byWidth,byHeight))*ratio);
+  const size=cellWidth/ratio;
+  cellHeight=Math.round(size*lineRatio);
+  view.style.cssText=`font-size:${size}px;--lh:${cellHeight}px;--cw:${cellWidth}px;width:${cols*cellWidth}px`;
+  draw();
+}
+function setSize(size){
+  [cols,rows]=size.split('x').map(Number);
+  document.querySelectorAll('[data-size]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.size===size));
+  fit();
+}
+
+const on=title=>()=>cursor()?.title===title;
+const type=(text,caption)=>[...text].map(key=>({key,caption,wait:130}));
+const EXAMPLES=[
+  {name:'Some events of one day',steps:[
+    {key:'l',caption:'Go to Thursday 14 January.'},
+    {key:'d',caption:'Open the day view.'},
+    {key:'j',until:on('Design review'),caption:'Move to Design review.'},
+    {key:' ',caption:'Mark it.'},
+    {key:'j',until:on('Interview'),caption:'Move to Interview.'},
+    {key:' ',caption:'Mark it.'},
+    {key:'j',until:on('Release check'),caption:'Move to Release check.'},
+    {key:' ',caption:'Mark it. Three events are marked now.'},
+    {key:'x',caption:'Check the list before you delete.',wait:2200},
+    {key:'y',caption:'Delete the three events.',wait:1600},
+  ]},
+  {name:'A recurring event between two dates',steps:[
+    {key:'k',until:on('Stand-up'),caption:'Move to Stand-up.'},
+    {key:'R',caption:'Open the dates. The list shows each instance that gets a mark.',wait:1800},
+    ...type('20270118','Type the first date, 18 January.'),
+    {key:'Tab',caption:'Go to the last date.'},
+    ...type('20270129','Type the last date, 29 January.'),
+    {key:'Enter',caption:'Mark the 10 instances.',wait:1600},
+    {key:']',caption:'Look at the next week. Each Stand-up has a mark.',wait:1800},
+    {key:'x',caption:'Check the list before you delete.',wait:2400},
+    {key:'y',caption:'Delete the 10 instances. The other instances stay.',wait:2200},
+  ]},
+  {name:'All work events of one day',steps:[
+    {key:'c',caption:'Go to the calendars.'},
+    {key:'j',until:()=>S.calendar===3,caption:'Move to Personal.'},
+    {key:' ',caption:'Hide Personal.'},
+    {key:'j',caption:'Move to Family.'},
+    {key:' ',caption:'Hide Family.'},
+    {key:'Escape',caption:'Go back to the events.'},
+    {key:'l',caption:'Go to Thursday 14 January.'},
+    {key:'A',caption:'Mark all visible events of the day. The read-only event gets no mark.',wait:2200},
+    {key:'x',caption:'Check the list before you delete.',wait:2200},
+    {key:'y',caption:'Delete them. The hidden personal events stay.',wait:1800},
+  ]},
+];
+const KEY_NAMES={' ':'space',Enter:'enter',Escape:'esc',Tab:'tab',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'};
+const caption=document.getElementById('caption');
+function showCaption(key,text){
+  caption.replaceChildren();
+  if(key){const k=document.createElement('kbd');k.textContent=KEY_NAMES[key]||key;caption.append(k)}
+  caption.append(text);
+}
+let playing=null;
+function stop(){
+  if(!playing)return;
+  playing.stopped=true;
+  playing.button.setAttribute('aria-pressed','false');
+  playing=null;
+  showCaption('','');
+}
+async function play(example,button){
+  const again=playing?.button===button;
+  stop();
+  if(again)return;
+  const run=playing={button,stopped:false},wait=ms=>new Promise(r=>setTimeout(r,ms));
+  button.setAttribute('aria-pressed','true');
+  reset();draw();
+  showCaption('','');
+  await wait(500);
+  for(const step of example.steps){
+    do{
+      if(run.stopped)return;
+      if(step.until?.())break;
+      press(step.key);
+      showCaption(step.key,step.caption);
+      await wait(step.until&&!step.until()?260:step.wait||1100);
+    }while(step.until&&!step.until());
+  }
+  if(!run.stopped)stop();
+}
+
+EXAMPLES.forEach(example=>{
+  const button=document.createElement('button');
+  button.textContent=example.name;
+  button.setAttribute('aria-pressed','false');
+  button.onclick=()=>{play(example,button);frame.focus()};
+  document.getElementById('examples').append(button);
+});
+document.querySelectorAll('[data-size]').forEach(b=>b.onclick=()=>{setSize(b.dataset.size);frame.focus()});
+document.getElementById('fail').onchange=e=>{failNext=e.target.checked;frame.focus()};
+document.getElementById('reset').onclick=()=>{stop();reset();draw();frame.focus()};
+document.addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  const inFrame=document.activeElement===frame||document.activeElement===document.body;
+  if(!inFrame)return;
+  if(e.key==='Tab'&&S.overlay?.name!=='range')return;
+  if(e.key.length>1&&!KEY_NAMES[e.key]&&e.key!=='Backspace')return;
+  e.preventDefault();
+  stop();
+  press(e.key);
+  showCaption(e.key,'');
+});
+view.addEventListener('click',e=>{
+  const r=view.getBoundingClientRect();
+  const cell=screen.cells[Math.floor((e.clientY-r.top)/cellHeight)]?.[Math.floor((e.clientX-r.left)/cellWidth)];
+  if(!cell?.hit||S.overlay?.name==='progress')return;
+  stop();
+  S.message=null;
+  cell.hit();
+  draw();
+});
+addEventListener('resize',fit);
+reset();
+setSize(frame.clientWidth<760?'80x24':'120x36');
+frame.focus({preventScroll:true});
+</script>
+</body>
+</html>
