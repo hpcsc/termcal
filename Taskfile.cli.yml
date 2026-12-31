@@ -4,7 +4,28 @@ vars:
   E2E_TAG: v0.1.0
 
 tasks:
+  build:helper:
+    desc: Build the EventKit helper that termcal embeds (macOS only)
+    platforms: [darwin]
+    method: timestamp
+    sources:
+      - eventkit/*
+    generates:
+      - internal/calendar/store/helper/termcal-eventkit
+    cmds:
+      - mkdir -p ./bin
+      - for: [arm64, x86_64]
+        cmd: >-
+          swiftc -O -target {{.ITEM}}-apple-macos14.0
+          -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker eventkit/Info.plist
+          -o ./bin/termcal-eventkit-{{.ITEM}} eventkit/main.swift
+      - lipo -create ./bin/termcal-eventkit-arm64 ./bin/termcal-eventkit-x86_64 -output ./bin/termcal-eventkit
+      # macOS keeps the calendar access of a new build only when the requirement does not name the exact build
+      - codesign --force --sign - --requirements '=designated => identifier "com.github.hpcsc.termcal"' ./bin/termcal-eventkit
+      - install -m 0755 ./bin/termcal-eventkit internal/calendar/store/helper/termcal-eventkit
+
   build:
+    deps: ['build:helper']
     cmds:
       - mkdir -p ./bin
       - go build -o ./bin/termcal ./cmd/termcal
@@ -12,6 +33,7 @@ tasks:
       CGO_ENABLED: '0'
 
   cli:
+    deps: ['build:helper']
     cmds:
       - go run ./cmd/termcal {{.CLI_ARGS}}
 

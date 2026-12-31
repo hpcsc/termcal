@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>com.github.hpcsc.termcal</string>
+	<key>CFBundleName</key>
+	<string>termcal</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>termcal shows your calendars and deletes the events that you mark.</string>
+</dict>
+</plist>

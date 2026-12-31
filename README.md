@@ -15,6 +15,8 @@ govulncheck. `mise.toml` gives their versions.
 mise install
 ```
 
+On macOS, `task build` also needs the Swift compiler. `xcode-select --install` installs it.
+
 ## Test
 
 ```sh
@@ -39,6 +41,9 @@ with the main branch. Set `SKIP_PREPUSH_HOOK=true` to skip the hook for one push
 
 | Path | Contents |
 | --- | --- |
+| `eventkit` | The EventKit helper, a Swift program that reads the calendars of macOS. |
+| `internal/calendar` | The calendar types, and the interface `calendar.Store`. |
+| `internal/calendar/store` | The implementations of `calendar.Store`. `task build` puts the EventKit helper in `helper/`, and termcal embeds it. |
 | `internal/greeting` | An example package with unit tests. |
 | `docs/mockup.html` | The interactive mockup of the screens, with sample events. |
 | `hooks/pre-push`, `scripts/libs/git-hook-prepush.sh` | The pre-push hook. |
