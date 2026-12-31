@@ -74,6 +74,38 @@ func TestModel(t *testing.T) {
 			require.Equal(t, 3, strings.Count(term.line("Ana"), "Ana"))
 		})
 
+		t.Run("fills the row of an all-day event with the colour of its calendar", func(t *testing.T) {
+			for _, c := range []struct{ name, colour, codes string }{
+				{"black text on a light colour", "#f1fa8c", "30;48;2;241;250;140"},
+				{"white text on a dark colour", "#3f51b5", "97;48;2;63;81;181"},
+				{"black text on grey when the calendar has no colour", "", "30;48;5;246"},
+			} {
+				t.Run(c.name, func(t *testing.T) {
+					cal := work()
+					cal.Colour = c.colour
+
+					term := openTerminal(t, store.NewMemory([]calendar.Calendar{cal}, []calendar.Event{allDay(cal, "Offsite", "2027-01-14")}))
+
+					require.Equal(t, c.codes, term.colourCodes("Offsite"))
+				})
+			}
+		})
+
+		t.Run("shows the cursor on an all-day event", func(t *testing.T) {
+			term := openTerminal(t, store.NewMemory(calendars, []calendar.Event{allDay(work(), "Offsite", "2027-01-13")}))
+
+			require.Equal(t, "38;2;139;233;253;48;5;237", term.colourCodes("Offsite"))
+		})
+
+		t.Run("fills the row of a marked all-day event with the colour of the marks", func(t *testing.T) {
+			term := openTerminal(t, store.NewMemory(calendars, []calendar.Event{allDay(work(), "Offsite", "2027-01-13")}))
+
+			term.press("space", "l")
+
+			require.Equal(t, "1;30;48;5;212", term.colourCodes("Offsite"))
+			require.Contains(t, term.line("Offsite"), "✓ Offsite")
+		})
+
 		t.Run("names both months when the week is in two months", func(t *testing.T) {
 			term := openTerminal(t, store.NewMemory(calendars, nil)).press("]", "]", "]")
 
@@ -185,8 +217,8 @@ func TestModel(t *testing.T) {
 		})
 
 		t.Run("the week view marks an all-day event that has one, also when its title is long", func(t *testing.T) {
-			offsite := event(work(), "Offsite of the whole company", "2027-01-13 00:00")
-			offsite.AllDay, offsite.End, offsite.Link = true, offsite.Start.AddDate(0, 0, 1), "https://acme.zoom.us/j/123"
+			offsite := allDay(work(), "Offsite of the whole company", "2027-01-13")
+			offsite.Link = "https://acme.zoom.us/j/123"
 
 			term := openTerminal(t, store.NewMemory(calendars, []calendar.Event{offsite}))
 

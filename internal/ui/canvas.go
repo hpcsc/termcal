@@ -7,6 +7,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/lucasb-eyer/go-colorful"
 	"github.com/rivo/uniseg"
 )
 
@@ -17,6 +18,7 @@ const (
 	yellow    = "3"
 	accent    = "4"
 	cyan      = "6"
+	white     = "15"
 	pink      = "212"
 	cursorRow = "237"
 	cursorOff = "235"
@@ -177,6 +179,19 @@ func (s style) render(text string) string {
 		out = out.Background(lipgloss.Color(s.bg))
 	}
 	return out.Render(text)
+}
+
+func filled(colour string) style {
+	// WCAG: on a background of this luminance, black text and white text have the same contrast.
+	const equalContrast = 0.179
+	background, err := colorful.Hex(colour)
+	if err != nil {
+		return style{fg: black, bg: dim}
+	}
+	if _, luminance, _ := background.Xyz(); luminance < equalContrast {
+		return style{fg: white, bg: colour}
+	}
+	return style{fg: black, bg: colour}
 }
 
 func cursorColour(focused bool) string {

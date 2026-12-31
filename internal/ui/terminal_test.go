@@ -4,13 +4,16 @@ package ui_test
 
 import (
 	"context"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/hpcsc/termcal/internal/calendar"
 	"github.com/hpcsc/termcal/internal/ui"
+	"github.com/muesli/termenv"
 	"github.com/stretchr/testify/require"
 )
 
@@ -129,6 +132,16 @@ func (term *terminal) line(text string) string {
 	return ""
 }
 
+func (term *terminal) colourCodes(text string) string {
+	term.t.Helper()
+	profile := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	defer lipgloss.SetColorProfile(profile)
+	found := regexp.MustCompile(`\x1b\[([0-9;]+)m[^\x1b]*` + regexp.QuoteMeta(text)).FindStringSubmatch(term.screen())
+	require.NotNil(term.t, found, "text has no colour on the screen: %q", text)
+	return found[1]
+}
+
 func (term *terminal) shows(texts ...string) {
 	term.t.Helper()
 	for _, text := range texts {
@@ -162,6 +175,12 @@ func event(in calendar.Calendar, title, start string) calendar.Event {
 		panic(err)
 	}
 	return calendar.Event{ID: title + "@" + start, CalendarID: in.ID, Title: title, Start: at, End: at.Add(30 * time.Minute), Organizer: "you"}
+}
+
+func allDay(in calendar.Calendar, title, day string) calendar.Event {
+	e := event(in, title, day+" 00:00")
+	e.AllDay, e.End = true, e.Start.AddDate(0, 0, 1)
+	return e
 }
 
 // weekdays gives an instance at 09:30 on each weekday from first to last.
