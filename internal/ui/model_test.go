@@ -95,6 +95,15 @@ func TestModel(t *testing.T) {
 			term.shows("At 17", "↑")
 			term.hides("At 08")
 		})
+
+		t.Run("keeps the signs of an event out of the next day when the terminal is narrow", func(t *testing.T) {
+			standUp := event(work(), "Sync", "2027-01-14 09:30")
+			standUp.Series = "s"
+
+			term := openTerminalWith(t, store.NewMemory(calendars, []calendar.Event{standUp}), &hiddenCalendars{}, 60, 24)
+
+			require.Regexp(t, `09:30│ +│`, term.line("09:30"))
+		})
 	})
 
 	t.Run("day view", func(t *testing.T) {

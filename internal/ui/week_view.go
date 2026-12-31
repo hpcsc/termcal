@@ -97,7 +97,7 @@ func (v weekView) drawEvent(c *canvas, r rect, e calendar.Event, selected bool) 
 		c.put(r.x+2, r.y, cut(e.Title, r.w-2), allDay)
 	} else {
 		c.put(r.x+2, r.y, e.Start.Format("15:04"), when)
-		if e.Recurring() {
+		if e.Recurring() && r.w > 8 {
 			c.put(r.x+8, r.y, "↻", when)
 		}
 		c.put(r.x+2, r.y+1, cut(e.Title, r.w-2), title)
