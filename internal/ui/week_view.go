@@ -93,12 +93,22 @@ func (v weekView) drawEvent(c *canvas, r rect, e calendar.Event, selected bool) 
 	if v.agenda.isMarked(e) {
 		c.put(r.x, r.y, "✓", style{fg: black, bg: pink, bold: true})
 	}
+	link := style{fg: cyan}
 	if e.AllDay {
-		c.put(r.x+2, r.y, cut(e.Title, r.w-2), allDay)
+		room := r.w - 2
+		if e.Link != "" {
+			room -= 2
+			c.put(r.x+r.w-1, r.y, "↗", link)
+		}
+		c.put(r.x+2, r.y, cut(e.Title, room), allDay)
 	} else {
 		c.put(r.x+2, r.y, e.Start.Format("15:04"), when)
-		if e.Recurring() && r.w > 8 {
-			c.put(r.x+8, r.y, "↻", when)
+		x, end := r.x+8, r.x+r.w
+		if e.Link != "" && x < end {
+			x = c.put(x, r.y, "↗", link)
+		}
+		if e.Recurring() && x < end {
+			c.put(x, r.y, "↻", when)
 		}
 		c.put(r.x+2, r.y+1, cut(e.Title, r.w-2), title)
 	}

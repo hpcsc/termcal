@@ -98,7 +98,7 @@ func TestModel(t *testing.T) {
 
 		t.Run("keeps the signs of an event out of the next day when the terminal is narrow", func(t *testing.T) {
 			standUp := event(work(), "Sync", "2027-01-14 09:30")
-			standUp.Series = "s"
+			standUp.Link, standUp.Series = "https://acme.zoom.us/j/123", "s"
 
 			term := openTerminalWith(t, store.NewMemory(calendars, []calendar.Event{standUp}), &hiddenCalendars{}, 60, 24)
 
@@ -166,6 +166,31 @@ func TestModel(t *testing.T) {
 			term.press("o").shows("Opened acme.zoom.us/j/123 in your browser.")
 
 			require.Equal(t, []string{"https://acme.zoom.us/j/123?pwd=secret"}, term.opened)
+		})
+
+		t.Run("the week view marks the events that have one", func(t *testing.T) {
+			term := openTerminal(t, withLink())
+
+			require.Contains(t, term.line("09:00"), "09:00 ↗")
+			require.NotContains(t, term.line("11:00"), "↗")
+		})
+
+		t.Run("the week view marks a recurring event that has one at 80 columns", func(t *testing.T) {
+			standUp := event(work(), "Stand-up", "2027-01-13 09:30")
+			standUp.Link, standUp.Series = "https://acme.zoom.us/j/123", "s"
+
+			term := openTerminalWith(t, store.NewMemory(calendars, []calendar.Event{standUp}), &hiddenCalendars{}, 80, 24)
+
+			require.Contains(t, term.line("09:30"), "09:30 ↗↻")
+		})
+
+		t.Run("the week view marks an all-day event that has one, also when its title is long", func(t *testing.T) {
+			offsite := event(work(), "Offsite of the whole company", "2027-01-13 00:00")
+			offsite.AllDay, offsite.End, offsite.Link = true, offsite.Start.AddDate(0, 0, 1), "https://acme.zoom.us/j/123"
+
+			term := openTerminal(t, store.NewMemory(calendars, []calendar.Event{offsite}))
+
+			require.Regexp(t, `Offsite.*… ↗`, term.line("Offsite"))
 		})
 
 		t.Run("the day view marks the events that have one", func(t *testing.T) {
