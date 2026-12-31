@@ -39,6 +39,17 @@ func (s *slowStore) Delete(ctx context.Context, events []calendar.Event, report 
 	return ctx.Err()
 }
 
+// notifyingStore remembers how the user deleted.
+type notifyingStore struct {
+	*store.Memory
+	emails int
+}
+
+func (n *notifyingStore) DeleteAndNotify(ctx context.Context, events []calendar.Event, report func(calendar.Deletion)) error {
+	n.emails += len(events)
+	return n.Delete(ctx, events, report)
+}
+
 func TestModel(t *testing.T) {
 	calendars := []calendar.Calendar{personal(), leave(), work()}
 
@@ -295,6 +306,31 @@ func TestModel(t *testing.T) {
 
 			openTerminalWith(t, store.NewMemory(calendars, []calendar.Event{review}), &hiddenCalendars{}, 80, 24).press("space", "x").
 				shows("Delete 1 event?", "1 of these have guests. The calendar service can notify them.", "There is no undo")
+		})
+
+		t.Run("the guests get an email only after the user selects it", func(t *testing.T) {
+			review, retro := event(work(), "Review", "2027-01-13 09:00"), event(work(), "Retro", "2027-01-13 10:00")
+			review.Guests, retro.Guests = 4, 2
+			notifying := &notifyingStore{Memory: store.NewMemory(calendars, []calendar.Event{review, retro})}
+			term := openTerminalWith(t, notifying, &hiddenCalendars{}, 80, 24).press("space", "x")
+
+			term.shows("1 of these have guests. They get no email.", "e email", "esc go back")
+			term.press("y").shows("1 event deleted.")
+			require.Zero(t, notifying.emails)
+
+			term.press("space", "x", "e").shows("Google sends them an email.")
+			term.press("y").shows("1 event deleted.")
+			require.Equal(t, 1, notifying.emails)
+		})
+
+		t.Run("e does nothing when the store cannot choose", func(t *testing.T) {
+			review := event(work(), "Review", "2027-01-13 09:00")
+			review.Guests = 4
+
+			term := openTerminal(t, store.NewMemory(calendars, []calendar.Event{review})).press("space", "x", "e")
+
+			term.shows("The calendar service can notify them.")
+			term.hides("e email")
 		})
 
 		t.Run("an event that fails keeps its mark, and x tries again", func(t *testing.T) {

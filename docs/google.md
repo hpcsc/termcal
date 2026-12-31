@@ -9,7 +9,7 @@ termcal can read your calendars from two sources:
 | Setup | Add the account in System Settings | An OAuth client in Google Cloud, and `termcal login` |
 | Calendars | Google, iCloud, Exchange and others | Google only |
 | A delete reaches Google | At the next sync of macOS | Immediately |
-| Email to the guests of a deleted event | Google decides | None |
+| Email to the guests of a deleted event | Google decides | You decide |
 
 Use `google` on Linux, or on a Mac that must not have the Google account in System Settings.
 
@@ -84,8 +84,8 @@ sequenceDiagram
 
 ## Differences from the macOS source
 
-- **Guests:** the guests of a deleted event get no email. Guests who do not use Google Calendar do not learn that you
-  deleted it.
+- **Guests:** the list before a delete says if the guests get an email. The key `e` changes it. With no email, guests
+  who do not use Google Calendar do not learn that you deleted the event.
 - **Working locations:** termcal does not show them.
 - **Hidden calendars:** each source has its own list, because the calendars have different ids.
 

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/hpcsc/termcal/internal/calendar"
@@ -11,8 +12,11 @@ import (
 type confirmDialog struct {
 	agenda *agenda
 	index  int
-	delete func([]calendar.Event) tea.Cmd
-	cancel func(message string)
+	// canNotify is true when the user can choose whether the guests get an email.
+	canNotify bool
+	notify    bool
+	delete    func(events []calendar.Event, notify bool) tea.Cmd
+	cancel    func(message string)
 }
 
 func (d *confirmDialog) draw(c *canvas) {
@@ -31,7 +35,11 @@ func (d *confirmDialog) draw(c *canvas) {
 	for i, n := range notes {
 		c.put(r.x+2, r.y+3+room+i, cut(n.text, r.w-4), style{fg: n.colour})
 	}
-	keyLine{{"y", "delete"}, {"space", "keep this event"}, {"j k", "move"}, {"esc", "go back"}}.draw(c, r.x+2, r.y+r.h-2, r.w-4)
+	keys := keyLine{{"y", "delete"}, {"space", "keep this event"}, {"j k", "move"}, {"esc", "go back"}}
+	if d.canNotify && d.guests() > 0 {
+		keys = slices.Insert(keys, 1, keyHint{"e", "email"})
+	}
+	keys.draw(c, r.x+2, r.y+r.h-2, r.w-4)
 }
 
 func (d *confirmDialog) drawEvent(c *canvas, r rect, e calendar.Event, selected bool) {
@@ -57,13 +65,10 @@ func (d *confirmDialog) drawEvent(c *canvas, r rect, e calendar.Event, selected 
 }
 
 func (d *confirmDialog) notes() []note {
-	recurring, guests := 0, 0
+	recurring, guests := 0, d.guests()
 	for _, e := range d.agenda.marked() {
 		if e.Recurring() {
 			recurring++
-		}
-		if e.Guests > 0 {
-			guests++
 		}
 	}
 	var notes []note
@@ -71,9 +76,29 @@ func (d *confirmDialog) notes() []note {
 		notes = append(notes, note{fmt.Sprintf("↻ %d of these repeat. All other instances stay.", recurring), ""})
 	}
 	if guests > 0 {
-		notes = append(notes, note{fmt.Sprintf("! %d of these have guests. The calendar service can notify them.", guests), yellow})
+		notes = append(notes, note{fmt.Sprintf("! %d of these have guests. %s", guests, d.email()), yellow})
 	}
 	return append(notes, note{"There is no undo in termcal.", dim})
+}
+
+func (d *confirmDialog) guests() int {
+	n := 0
+	for _, e := range d.agenda.marked() {
+		if e.Guests > 0 {
+			n++
+		}
+	}
+	return n
+}
+
+func (d *confirmDialog) email() string {
+	switch {
+	case !d.canNotify:
+		return "The calendar service can notify them."
+	case d.notify:
+		return "Google sends them an email."
+	}
+	return "They get no email."
 }
 
 func (d *confirmDialog) press(key string) tea.Cmd {
@@ -91,8 +116,10 @@ func (d *confirmDialog) press(key string) tea.Cmd {
 		if len(events) == 1 {
 			d.cancel("No marked events are left.")
 		}
+	case "e":
+		d.notify = d.canNotify && !d.notify
 	case "y":
-		return d.delete(events)
+		return d.delete(events, d.notify)
 	}
 	return nil
 }

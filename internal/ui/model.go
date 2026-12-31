@@ -383,20 +383,25 @@ func (m *Model) confirm() {
 		m.say("Mark an event first. Space marks the event under the cursor.", yellow)
 		return
 	}
-	m.dialog = &confirmDialog{agenda: &m.agenda, delete: m.delete, cancel: func(message string) {
+	_, canNotify := m.store.(calendar.GuestNotifier)
+	m.dialog = &confirmDialog{agenda: &m.agenda, canNotify: canNotify, delete: m.delete, cancel: func(message string) {
 		m.closeDialog()
 		m.say(message, dim)
 	}}
 }
 
-func (m *Model) delete(events []calendar.Event) tea.Cmd {
+func (m *Model) delete(events []calendar.Event, notify bool) tea.Cmd {
+	remove := m.store.Delete
+	if notifier, can := m.store.(calendar.GuestNotifier); can && notify {
+		remove = notifier.DeleteAndNotify
+	}
 	ctx, stop := context.WithCancel(m.ctx)
 	m.dialog, m.failures, m.deletedEvents = &progressDialog{total: len(events), stop: stop}, nil, 0
 	run := &deletions{each: make(chan calendar.Deletion)}
 	go func() {
 		defer close(run.each)
 		defer stop()
-		run.err = m.store.Delete(ctx, events, func(d calendar.Deletion) { run.each <- d })
+		run.err = remove(ctx, events, func(d calendar.Deletion) { run.each <- d })
 	}()
 	return m.nextDeletion(run)
 }

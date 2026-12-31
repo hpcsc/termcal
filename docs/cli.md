@@ -55,7 +55,7 @@ termcal logout <email>         # remove the sign-in of a Google account from thi
 | `A` | Mark all visible events of the day |
 | `R` | Mark the instances of a recurring event between two dates |
 | `u` | Take all marks away |
-| `x` | Show the marked events, then `y` deletes them |
+| `x` | Show the marked events, then `y` deletes them. With the source `google`, `e` selects if the guests get an email |
 | `r` | Read the calendars again |
 | `?` `q` | All keys, and quit |
 
@@ -67,7 +67,7 @@ default.
 
 With the macOS Calendar app, macOS sends a change to Google or to a different service at its next sync. In the same
 way, termcal shows a new Google event only after macOS gets it. termcal cannot choose whether the service notifies the
-guests of a deleted meeting. With the source `google`, they get no email.
+guests of a deleted meeting. With the source `google`, you can choose it.
 
 ### Access to the calendars of macOS
 
