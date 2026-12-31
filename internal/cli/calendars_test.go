@@ -25,10 +25,10 @@ func TestCalendarsCommand(t *testing.T) {
 
 	t.Run("shows which calendars are read-only", func(t *testing.T) {
 		out, err := run(t, func() (calendar.Store, error) {
-			return store.NewMemory(
-				calendar.Calendar{Name: "Personal", Account: "Home"},
-				calendar.Calendar{Name: "Holidays", Account: "Office", ReadOnly: true},
-			), nil
+			return store.NewMemory([]calendar.Calendar{
+				{Name: "Personal", Account: "Home"},
+				{Name: "Holidays", Account: "Office", ReadOnly: true},
+			}, nil), nil
 		})
 
 		require.NoError(t, err)

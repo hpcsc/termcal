@@ -26,6 +26,75 @@ struct CalendarRecord: Encodable {
     }
 }
 
+struct RecurrenceRecord: Encodable {
+    let frequency: String
+    let interval: Int
+    let weekdays: [Int]
+
+    init(_ rule: EKRecurrenceRule) {
+        switch rule.frequency {
+        case .daily: frequency = "daily"
+        case .weekly: frequency = "weekly"
+        case .monthly: frequency = "monthly"
+        case .yearly: frequency = "yearly"
+        @unknown default: frequency = ""
+        }
+        interval = rule.interval
+        weekdays = (rule.daysOfTheWeek ?? []).map { $0.dayOfTheWeek.rawValue - 1 }
+    }
+}
+
+struct EventRecord: Encodable {
+    let id: String
+    let calendar: String
+    let title: String
+    let start: Int
+    let end: Int
+    let allDay: Bool
+    let guests: Int
+    let organizer: String
+    let organizedByMe: Bool
+    let series: String
+    let recurrence: RecurrenceRecord?
+
+    init(_ event: EKEvent) {
+        id = EventKey(event).text
+        calendar = event.calendar?.calendarIdentifier ?? ""
+        title = event.title ?? ""
+        start = Int(event.startDate.timeIntervalSince1970)
+        end = Int(event.endDate.timeIntervalSince1970)
+        allDay = event.isAllDay
+        guests = (event.attendees ?? []).filter { $0.participantType == .person && !$0.isCurrentUser }.count
+        organizer = event.organizer?.name ?? ""
+        organizedByMe = event.organizer?.isCurrentUser ?? true
+        series = event.hasRecurrenceRules || event.isDetached
+            ? "\(calendar)|\(EventRecord.seriesOf(event.calendarItemExternalIdentifier ?? event.calendarItemIdentifier))"
+            : ""
+        recurrence = event.recurrenceRules?.first.map(RecurrenceRecord.init)
+    }
+
+    // EventKit adds /RID=<date> to the id of a changed instance. Google starts a new series,
+    // <id>_R<date>@google.com, when a person changes "this and following events".
+    private static func seriesOf(_ identifier: String) -> String {
+        identifier.replacingOccurrences(
+            of: "/RID=.*$|_R[0-9]{8}(T[0-9]{6})?(?=@)", with: "", options: .regularExpression)
+    }
+}
+
+struct EventKey {
+    let start: Int
+    let occurrence: Int
+    let identifier: String
+
+    init(_ event: EKEvent) {
+        start = Int(event.startDate.timeIntervalSince1970)
+        occurrence = Int((event.occurrenceDate ?? event.startDate).timeIntervalSince1970)
+        identifier = event.eventIdentifier ?? ""
+    }
+
+    var text: String { "\(start)|\(occurrence)|\(identifier)" }
+}
+
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data((message + "\n").utf8))
     exit(1)
@@ -33,7 +102,7 @@ func fail(_ message: String) -> Never {
 
 func write<T: Encodable>(_ value: T) {
     do {
-        FileHandle.standardOutput.write(try JSONEncoder().encode(value))
+        FileHandle.standardOutput.write(try JSONEncoder().encode(value) + Data("\n".utf8))
     } catch {
         fail("cannot encode the answer: \(error.localizedDescription)")
     }
@@ -76,9 +145,18 @@ func openStore() -> EKEventStore {
 
 askForAccessAsItself()
 
-switch CommandLine.arguments.dropFirst().first {
+let arguments = Array(CommandLine.arguments.dropFirst())
+switch arguments.first {
 case "calendars":
     write(openStore().calendars(for: .event).map(CalendarRecord.init))
+case "events" where arguments.count == 3:
+    guard let from = TimeInterval(arguments[1]), let to = TimeInterval(arguments[2]) else {
+        fail("the start and the end must be seconds since 1970")
+    }
+    let store = openStore()
+    let range = store.predicateForEvents(
+        withStart: Date(timeIntervalSince1970: from), end: Date(timeIntervalSince1970: to), calendars: nil)
+    write(store.events(matching: range).map(EventRecord.init))
 default:
-    fail("usage: termcal-eventkit calendars")
+    fail("usage: termcal-eventkit calendars | events <start> <end>")
 }

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/hpcsc/termcal/internal/calendar"
 	"github.com/hpcsc/termcal/internal/calendar/store"
@@ -14,6 +15,8 @@ import (
 )
 
 func TestEventKit(t *testing.T) {
+	melbourne, err := time.LoadLocation("Australia/Melbourne")
+	require.NoError(t, err)
 	helperThatRuns := func(t *testing.T, script string) string {
 		t.Helper()
 		path := filepath.Join(t.TempDir(), "helper")
@@ -31,7 +34,7 @@ func TestEventKit(t *testing.T) {
 ]
 JSON`)
 
-			calendars, err := store.NewEventKit(helper).Calendars(context.Background())
+			calendars, err := store.NewEventKit(helper, melbourne).Calendars(context.Background())
 
 			require.NoError(t, err)
 			require.Equal(t, []calendar.Calendar{
@@ -44,7 +47,7 @@ JSON`)
 		t.Run("a helper that fails gives its own message", func(t *testing.T) {
 			helper := helperThatRuns(t, `echo "termcal has no access to your calendars." >&2; exit 1`)
 
-			_, err := store.NewEventKit(helper).Calendars(context.Background())
+			_, err := store.NewEventKit(helper, melbourne).Calendars(context.Background())
 
 			require.EqualError(t, err, "list the calendars: termcal has no access to your calendars.")
 		})
@@ -52,7 +55,7 @@ JSON`)
 		t.Run("an answer that is not JSON is an error", func(t *testing.T) {
 			helper := helperThatRuns(t, `echo "not json"`)
 
-			_, err := store.NewEventKit(helper).Calendars(context.Background())
+			_, err := store.NewEventKit(helper, melbourne).Calendars(context.Background())
 
 			require.ErrorContains(t, err, "read the answer of the EventKit helper")
 		})
@@ -62,9 +65,56 @@ JSON`)
 			ctx, cancel := context.WithCancel(context.Background())
 			cancel()
 
-			_, err := store.NewEventKit(helper).Calendars(ctx)
+			_, err := store.NewEventKit(helper, melbourne).Calendars(ctx)
 
 			require.ErrorIs(t, err, context.Canceled)
+		})
+	})
+
+	t.Run("events", func(t *testing.T) {
+		first, err := calendar.ParseDay("2027-01-13")
+		require.NoError(t, err)
+
+		t.Run("asks for whole days in the time zone of the user", func(t *testing.T) {
+			helper := helperThatRuns(t, `[ "$*" = "events 1799758800 1799931600" ] && echo '[]'`)
+
+			events, err := store.NewEventKit(helper, melbourne).Events(context.Background(), first, first+1)
+
+			require.NoError(t, err)
+			require.Empty(t, events)
+		})
+
+		t.Run("have the time, the guests and the recurrence that the helper reports", func(t *testing.T) {
+			helper := helperThatRuns(t, `cat <<'JSON'
+[{"id":"a","calendar":"work","title":"Stand-up","start":1799793000,"end":1799793900,"allDay":false,"guests":6,
+  "organizer":"Priya","organizedByMe":false,"series":"work|standup",
+  "recurrence":{"frequency":"weekly","interval":1,"weekdays":[1,2,3,4,5]}}]
+JSON`)
+
+			events, err := store.NewEventKit(helper, melbourne).Events(context.Background(), first, first)
+
+			require.NoError(t, err)
+			require.Equal(t, []calendar.Event{{
+				ID: "a", CalendarID: "work", Title: "Stand-up", Guests: 6, Organizer: "Priya",
+				Start:  time.Date(2027, 1, 13, 9, 30, 0, 0, melbourne),
+				End:    time.Date(2027, 1, 13, 9, 45, 0, 0, melbourne),
+				Series: "work|standup", Repeats: "Every weekday",
+			}}, events)
+		})
+
+		t.Run("tell how each kind of event repeats", func(t *testing.T) {
+			for want, fields := range map[string]string{
+				"":                `"series":""`,
+				"Every Wednesday": `"series":"s","recurrence":{"frequency":"weekly","interval":1,"weekdays":[]}`,
+				"A changed instance of a recurring event": `"series":"s"`,
+			} {
+				helper := helperThatRuns(t, `echo '[{"id":"a","start":1799793000,"end":1799793900,`+fields+`}]'`)
+
+				events, err := store.NewEventKit(helper, melbourne).Events(context.Background(), first, first)
+
+				require.NoError(t, err)
+				require.Equal(t, want, events[0].Repeats)
+			}
 		})
 	})
 }

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"text/tabwriter"
+	"time"
 
 	"github.com/hpcsc/termcal/internal/calendar"
 	"github.com/hpcsc/termcal/internal/calendar/store"
@@ -48,5 +49,5 @@ func openEventKit() (calendar.Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return store.NewEventKit(helper), nil
+	return store.NewEventKit(helper, time.Local), nil
 }

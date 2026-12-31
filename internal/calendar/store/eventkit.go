@@ -7,9 +7,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/hpcsc/termcal/internal/calendar"
 )
@@ -18,11 +21,12 @@ var _ calendar.Store = (*eventKit)(nil)
 
 type eventKit struct {
 	helper string
+	zone   *time.Location
 }
 
 // NewEventKit reads the calendars of the macOS Calendar app through the program at helper.
-func NewEventKit(helper string) calendar.Store {
-	return &eventKit{helper: helper}
+func NewEventKit(helper string, zone *time.Location) calendar.Store {
+	return &eventKit{helper: helper, zone: zone}
 }
 
 func (e *eventKit) Calendars(ctx context.Context) ([]calendar.Calendar, error) {
@@ -33,7 +37,7 @@ func (e *eventKit) Calendars(ctx context.Context) ([]calendar.Calendar, error) {
 		Colour   string `json:"colour"`
 		ReadOnly bool   `json:"readOnly"`
 	}
-	if err := e.ask(ctx, &records, "calendars"); err != nil {
+	if err := e.ask(ctx, nil, e.decode(&records), "calendars"); err != nil {
 		return nil, fmt.Errorf("list the calendars: %w", err)
 	}
 	calendars := make([]calendar.Calendar, 0, len(records))
@@ -46,11 +50,39 @@ func (e *eventKit) Calendars(ctx context.Context) ([]calendar.Calendar, error) {
 	return calendars, nil
 }
 
-func (e *eventKit) ask(ctx context.Context, answer any, arguments ...string) error {
-	var stdout, stderr bytes.Buffer
+func (e *eventKit) Events(ctx context.Context, first, last calendar.Day) ([]calendar.Event, error) {
+	var records []eventRecord
+	from, to := first.StartIn(e.zone).Unix(), (last + 1).StartIn(e.zone).Unix()
+	err := e.ask(ctx, nil, e.decode(&records), "events", strconv.FormatInt(from, 10), strconv.FormatInt(to, 10))
+	if err != nil {
+		return nil, fmt.Errorf("read the events: %w", err)
+	}
+	events := make([]calendar.Event, 0, len(records))
+	for _, r := range records {
+		events = append(events, r.event(e.zone))
+	}
+	slices.SortFunc(events, calendar.Event.Compare)
+	return events, nil
+}
+
+func (e *eventKit) decode(answer any) func(*json.Decoder) error {
+	return func(d *json.Decoder) error { return d.Decode(answer) }
+}
+
+func (e *eventKit) ask(ctx context.Context, input []byte, read func(*json.Decoder) error, arguments ...string) error {
+	var stderr bytes.Buffer
 	command := exec.CommandContext(ctx, e.helper, arguments...)
-	command.Stdout, command.Stderr = &stdout, &stderr
-	if err := command.Run(); err != nil {
+	command.Stdin, command.Stderr = bytes.NewReader(input), &stderr
+	stdout, err := command.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	if err := command.Start(); err != nil {
+		return err
+	}
+	readErr := read(json.NewDecoder(stdout))
+	_, _ = io.Copy(io.Discard, stdout)
+	if err := command.Wait(); err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -59,8 +91,8 @@ func (e *eventKit) ask(ctx context.Context, answer any, arguments ...string) err
 		}
 		return err
 	}
-	if err := json.Unmarshal(stdout.Bytes(), answer); err != nil {
-		return fmt.Errorf("read the answer of the EventKit helper: %w", err)
+	if readErr != nil {
+		return fmt.Errorf("read the answer of the EventKit helper: %w", readErr)
 	}
 	return nil
 }
