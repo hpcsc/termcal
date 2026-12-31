@@ -38,6 +38,9 @@ task cli -- --help     # run the CLI from the source, with the arguments after -
 termcal                        # show your calendars by week and by day
 termcal --sample               # show sample events, and never read or change your calendars
 termcal calendars              # list the calendars, and show which ones are read-only
+termcal --source google        # show the calendars of your Google accounts, and not of the macOS Calendar app
+termcal login                  # sign in to a Google account
+termcal logout <email>         # remove the sign-in of a Google account from this machine
 ```
 
 | Key | Action |
@@ -56,13 +59,17 @@ termcal calendars              # list the calendars, and show which ones are rea
 | `r` | Read the calendars again |
 | `?` `q` | All keys, and quit |
 
-A delete removes only the marked instances of a recurring event. There is no undo in termcal. termcal cannot
-choose whether the calendar service notifies the guests of a deleted meeting.
+A delete removes only the marked instances of a recurring event. There is no undo in termcal.
 
-termcal changes the macOS Calendar app, and macOS sends the change to Google or to a different service at its next
-sync. In the same way, termcal shows a new Google event only after macOS gets it.
+termcal has two sources of calendars. The default is the macOS Calendar app. The source `google` reads your Google
+accounts directly, and [google.md](google.md) tells how to set it up. The variable `TERMCAL_SOURCE` changes the
+default.
 
-### Access to the calendars
+With the macOS Calendar app, macOS sends a change to Google or to a different service at its next sync. In the same
+way, termcal shows a new Google event only after macOS gets it. termcal cannot choose whether the service notifies the
+guests of a deleted meeting. With the source `google`, they get no email.
+
+### Access to the calendars of macOS
 
 The first run installs the EventKit helper in `~/Library/Application Support/termcal`, and macOS asks you to give
 termcal access to your calendars. To change the answer, go to System Settings > Privacy & Security > Calendars.

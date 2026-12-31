@@ -41,7 +41,7 @@ func openTerminal(t *testing.T, store calendar.Store) *terminal {
 
 func openTerminalWith(t *testing.T, store calendar.Store, hidden ui.HiddenCalendars, width, height int) *terminal {
 	t.Helper()
-	term := &terminal{t: t, model: ui.New(context.Background(), store, hidden, "Test calendar", func() time.Time { return wednesday })}
+	term := &terminal{t: t, model: ui.New(context.Background(), store, hidden, ui.Source{Name: "Test calendar", FirstRun: "The first run needs your permission."}, func() time.Time { return wednesday })}
 	term.send(tea.WindowSizeMsg{Width: width, Height: height})
 	term.run(term.model.Init())
 	return term

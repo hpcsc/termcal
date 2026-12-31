@@ -24,17 +24,26 @@ func Run(ctx context.Context) int {
 
 func newCommand() *cli.Command {
 	google := productionGoogle()
+	open := func(ctx context.Context, cmd *cli.Command) (source, error) {
+		name := cmd.String("source")
+		if cmd.Bool("sample") {
+			name = sampleSource
+		}
+		return openSource(ctx, name, google)
+	}
 	return &cli.Command{
 		Name:                  "termcal",
 		Version:               version.Current(),
 		Usage:                 "show your calendars by day and by week, and delete many events in one step",
 		EnableShellCompletion: true,
 		Flags: []cli.Flag{
+			&cli.StringFlag{Name: "source", Value: defaultSource(), Sources: cli.EnvVars("TERMCAL_SOURCE"),
+				Usage: "where the calendars come from: macos, the Calendar app of macOS, or google, the Google accounts of termcal login"},
 			&cli.BoolFlag{Name: "sample", Usage: "show sample events in place of your calendars"},
 		},
-		Action: openScreen,
+		Action: openScreen(open),
 		Commands: []*cli.Command{
-			newCalendarsCommand(openEventKit),
+			newCalendarsCommand(open),
 			google.loginCommand(),
 			google.logoutCommand(),
 			newVersionCommand(),

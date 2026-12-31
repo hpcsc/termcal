@@ -51,11 +51,17 @@ type note struct {
 	colour string
 }
 
+// Source is the name of the store on the screen, and what the user must know while the first read runs.
+type Source struct {
+	Name     string
+	FirstRun string
+}
+
 type Model struct {
 	ctx    context.Context
 	store  calendar.Store
 	hidden HiddenCalendars
-	source string
+	source Source
 	now    func() time.Time
 
 	width, height int
@@ -77,8 +83,7 @@ type Model struct {
 	deletedEvents int
 }
 
-// New shows the events of store. source is the name of the store on the screen.
-func New(ctx context.Context, store calendar.Store, hidden HiddenCalendars, source string, now func() time.Time) *Model {
+func New(ctx context.Context, store calendar.Store, hidden HiddenCalendars, source Source, now func() time.Time) *Model {
 	m := &Model{ctx: ctx, store: store, hidden: hidden, source: source, now: now, day: calendar.DayOf(now())}
 	m.agenda.hidden, m.agenda.marks = map[string]bool{}, map[string]calendar.Event{}
 	ids, err := hidden.Load()
@@ -192,7 +197,7 @@ func (m *Model) drawWait(c *canvas, r rect, border string) {
 	c.box(r, "termcal", "", border)
 	if m.problem == "" {
 		c.put(r.x+3, r.y+2, "Reading your calendars…", style{})
-		c.put(r.x+3, r.y+3, cut("On the first run, macOS asks you to give termcal access.", r.w-6), style{fg: dim})
+		c.put(r.x+3, r.y+3, cut(m.source.FirstRun, r.w-6), style{fg: dim})
 		return
 	}
 	lines := strings.Split(ansi.Wordwrap(m.problem, r.w-6, ""), "\n")
@@ -215,8 +220,8 @@ func (m *Model) drawSide(c *canvas, width int) {
 }
 
 func (m *Model) drawStatus(c *canvas, selected eventPanel, detail bool) {
-	y, room := m.height-2, m.width-ansi.StringWidth(m.source)-4
-	c.put(m.width-ansi.StringWidth(m.source)-1, y, m.source, style{fg: dim})
+	y, room := m.height-2, m.width-ansi.StringWidth(m.source.Name)-4
+	c.put(m.width-ansi.StringWidth(m.source.Name)-1, y, m.source.Name, style{fg: dim})
 	switch {
 	case m.note.text != "":
 		c.put(1, y, cut(m.note.text, room), style{fg: m.note.colour})

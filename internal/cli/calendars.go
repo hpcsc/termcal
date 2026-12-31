@@ -5,20 +5,19 @@ import (
 	"fmt"
 	"text/tabwriter"
 
-	"github.com/hpcsc/termcal/internal/calendar"
 	"github.com/urfave/cli/v3"
 )
 
-func newCalendarsCommand(open func() (calendar.Store, error)) *cli.Command {
+func newCalendarsCommand(open func(context.Context, *cli.Command) (source, error)) *cli.Command {
 	return &cli.Command{
 		Name:  "calendars",
-		Usage: "list the calendars of the macOS Calendar app",
+		Usage: "list the calendars, and show which ones are read-only",
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			calendars, err := open()
+			from, err := open(ctx, cmd)
 			if err != nil {
 				return err
 			}
-			list, err := calendars.Calendars(ctx)
+			list, err := from.store.Calendars(ctx)
 			if err != nil {
 				return err
 			}

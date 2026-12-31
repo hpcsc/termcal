@@ -101,4 +101,31 @@ func TestGoogleCommands(t *testing.T) {
 			require.EqualError(t, err, "termcal has no sign-in for me@home")
 		})
 	})
+
+	t.Run("source", func(t *testing.T) {
+		t.Run("google with no account tells how to sign in", func(t *testing.T) {
+			_, err := openSource(context.Background(), "google", setup(t, googletest.NewServer(t, "me@office")))
+
+			require.ErrorContains(t, err, "Run termcal login first.")
+		})
+
+		t.Run("google shows the calendars of the account", func(t *testing.T) {
+			g := setup(t, googletest.NewServer(t, "me@office", googletest.Calendar{Calendar: google.Calendar{ID: "work@x", Summary: "Work"}}))
+			_, err := run(g, "login", "--client-file", clientFile(t))
+			require.NoError(t, err)
+
+			from, err := openSource(context.Background(), "google", g)
+			require.NoError(t, err)
+			calendars, err := from.store.Calendars(context.Background())
+
+			require.NoError(t, err)
+			require.Equal(t, "Work", calendars[0].Name)
+		})
+
+		t.Run("an unknown name is an error", func(t *testing.T) {
+			_, err := openSource(context.Background(), "outlook", googleSetup{})
+
+			require.EqualError(t, err, `termcal has no source "outlook". Use macos or google`)
+		})
+	})
 }

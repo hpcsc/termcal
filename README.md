@@ -3,14 +3,15 @@
 A calendar for the terminal. It shows your calendars by day and by week, and deletes many events in one step. For
 example, you can delete the instances of a recurring event between two dates, and keep all the others.
 
-termcal shows the calendars of the macOS Calendar app: Google, iCloud, Exchange and others. It does not create or
-change events.
+termcal shows the calendars of the macOS Calendar app: Google, iCloud, Exchange and others. It can also read your
+Google calendars directly. It does not create or change events.
 
 <img width="2290" height="1274" alt="image" src="https://github.com/user-attachments/assets/949e6042-837a-4be3-ad9b-64d4fdb56477" />
 
 ## Install
 
-termcal needs macOS 14 or later. The install script also needs `jq`.
+termcal needs macOS 14 or later. On Linux, it works only with [Google Calendar](docs/google.md). The install script also
+needs `jq`.
 
 ```sh
 sh <(curl -fsSL https://raw.githubusercontent.com/hpcsc/termcal/main/scripts/install.sh)
@@ -33,6 +34,9 @@ To install a newer version later, run `termcal update`.
    Accounts.
 3. Run `termcal`. On the first run, macOS asks you to give termcal access to your calendars. Choose **Allow Full
    Access**.
+
+To use Google Calendar without the macOS Calendar app, follow [docs/google.md](docs/google.md). You need an OAuth client
+in Google Cloud for it.
 
 ### Delete a recurring event between two dates
 
