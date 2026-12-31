@@ -6,6 +6,8 @@ example, you can delete the instances of a recurring event between two dates, an
 termcal shows the calendars of the macOS Calendar app: Google, iCloud, Exchange and others. It does not create or
 change events.
 
+<img width="2290" height="1274" alt="image" src="https://github.com/user-attachments/assets/949e6042-837a-4be3-ad9b-64d4fdb56477" />
+
 ## Install
 
 termcal needs macOS 14 or later. The install script also needs `jq`.
