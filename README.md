@@ -53,7 +53,6 @@ with the main branch. Set `SKIP_PREPUSH_HOOK=true` to skip the hook for one push
 | `internal/ui` | The screens. `canvas.go` is the grid of terminal cells that all of them draw on. |
 | `internal/sample` | The sample events of `termcal --sample`. |
 | `internal/settings` | The file that keeps the hidden calendars. |
-| `internal/greeting` | An example package with unit tests. |
 | `docs/mockup.html` | The interactive mockup of the screens, with sample events. |
 | `hooks/pre-push`, `scripts/libs/git-hook-prepush.sh` | The pre-push hook. |
 | `.github/workflows/ci.yml` | The CI workflow. On each push, it checks the shell scripts, builds the module, and runs the unit tests and the check for vulnerabilities. |
