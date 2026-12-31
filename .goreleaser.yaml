@@ -3,6 +3,8 @@ project_name: termcal
 before:
   hooks:
     - go mod tidy
+    # a build without the helper succeeds, but it cannot read a calendar
+    - test -s internal/calendar/store/helper/termcal-eventkit
 builds:
   - env:
       - CGO_ENABLED=0

@@ -38,6 +38,7 @@ tasks:
       - go run ./cmd/termcal {{.CLI_ARGS}}
 
   release:local:
+    deps: ['build:helper']
     cmds:
       - goreleaser release --snapshot --clean
 

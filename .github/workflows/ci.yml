@@ -44,9 +44,31 @@ jobs:
       - name: Run E2E Test
         run: task test:e2e
 
+  # Only macOS has the Swift compiler and EventKit. The release jobs run on Linux and embed the helper from here.
+  helper:
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Task
+        uses: arduino/setup-task@v3
+        with:
+          version: 3.x
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build the EventKit helper
+        run: task build:helper
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: eventkit-helper
+          path: internal/calendar/store/helper/termcal-eventkit
+          if-no-files-found: error
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, e2e]
+    needs: [test, e2e, helper]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -54,6 +76,12 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      - name: Get the EventKit helper
+        uses: actions/download-artifact@v8
+        with:
+          name: eventkit-helper
+          path: internal/calendar/store/helper
 
       - name: Set up Go
         uses: actions/setup-go@v7
@@ -82,7 +110,7 @@ jobs:
 
   prerelease:
     if: github.ref == 'refs/heads/main'
-    needs: [test, e2e]
+    needs: [test, e2e, helper]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -94,6 +122,12 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      - name: Get the EventKit helper
+        uses: actions/download-artifact@v8
+        with:
+          name: eventkit-helper
+          path: internal/calendar/store/helper
 
       - name: Set up Go
         uses: actions/setup-go@v7

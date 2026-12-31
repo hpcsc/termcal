@@ -95,8 +95,9 @@ replace it unless you add `--force`.
 
 ## Release
 
-GoReleaser builds the releases from `.goreleaser.yaml`. The CI workflow, `.github/workflows/ci.yml`, publishes
-them after its jobs `test` and `e2e` pass:
+GoReleaser builds the releases from `.goreleaser.yaml`. The job `helper` of the CI workflow,
+`.github/workflows/ci.yml`, builds the EventKit helper on macOS, and the release jobs embed it. The workflow
+publishes a release after its jobs `test`, `e2e` and `helper` pass:
 
 - A push of a tag `v<major>.<minor>.<patch>` publishes a release.
 - Each push to `main` publishes a prerelease. The job `prerelease` tags the commit with the next patch after the
