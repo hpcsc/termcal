@@ -28,6 +28,7 @@ func newCommand() *cli.Command {
 		Version:               version.Current(),
 		EnableShellCompletion: true,
 		Commands: []*cli.Command{
+			newCalendarsCommand(openEventKit),
 			newVersionCommand(),
 			newUpdateCommand(),
 		},

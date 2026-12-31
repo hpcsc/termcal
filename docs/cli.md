@@ -32,6 +32,18 @@ task build             # build ./bin/termcal
 task cli -- --help     # run the CLI from the source, with the arguments after --
 ```
 
+## Calendars
+
+```shell
+termcal calendars              # list the calendars, and show which ones are read-only
+```
+
+The first run installs the EventKit helper in `~/Library/Application Support/termcal`, and macOS asks you to give
+termcal access to your calendars. To change the answer, go to System Settings > Privacy & Security > Calendars.
+
+The access belongs to the helper and not to your terminal. The helper stays signed with the same identifier, so
+macOS does not ask again after an update.
+
 ## Version and update
 
 ```shell
