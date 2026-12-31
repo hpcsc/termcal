@@ -1,7 +1,12 @@
 # termcal
 
 A calendar for the terminal. It shows your calendars by day and by week, and deletes many events in one step.
-`docs/mockup.html` shows how the screens look and work. Now, only the command `termcal calendars` exists.
+It does not create or change events.
+
+```sh
+termcal            # your calendars
+termcal --sample   # sample events, to try the keys and the delete
+```
 
 termcal reads the calendars of the macOS Calendar app. To see a Google calendar, add the account in System
 Settings > Internet Accounts.
@@ -45,6 +50,9 @@ with the main branch. Set `SKIP_PREPUSH_HOOK=true` to skip the hook for one push
 | `internal/calendar` | The calendar types, and the interface `calendar.Store`. |
 | `internal/calendar/store` | The implementations of `calendar.Store`. `task build` puts the EventKit helper in `helper/`, and termcal embeds it. |
 | `internal/cli` | The commands. [docs/cli.md](docs/cli.md) tells how to use them. |
+| `internal/ui` | The screens. `canvas.go` is the grid of terminal cells that all of them draw on. |
+| `internal/sample` | The sample events of `termcal --sample`. |
+| `internal/settings` | The file that keeps the hidden calendars. |
 | `internal/greeting` | An example package with unit tests. |
 | `docs/mockup.html` | The interactive mockup of the screens, with sample events. |
 | `hooks/pre-push`, `scripts/libs/git-hook-prepush.sh` | The pre-push hook. |

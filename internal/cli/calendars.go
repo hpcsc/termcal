@@ -3,13 +3,9 @@ package cli
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
 	"text/tabwriter"
-	"time"
 
 	"github.com/hpcsc/termcal/internal/calendar"
-	"github.com/hpcsc/termcal/internal/calendar/store"
 	"github.com/urfave/cli/v3"
 )
 
@@ -38,16 +34,4 @@ func newCalendarsCommand(open func() (calendar.Store, error)) *cli.Command {
 			return out.Flush()
 		},
 	}
-}
-
-func openEventKit() (calendar.Store, error) {
-	config, err := os.UserConfigDir()
-	if err != nil {
-		return nil, err
-	}
-	helper, err := store.InstallHelper(store.HelperFiles, filepath.Join(config, "termcal"))
-	if err != nil {
-		return nil, err
-	}
-	return store.NewEventKit(helper, time.Local), nil
 }

@@ -32,11 +32,37 @@ task build             # build ./bin/termcal
 task cli -- --help     # run the CLI from the source, with the arguments after --
 ```
 
-## Calendars
+## The calendar
 
 ```shell
+termcal                        # show your calendars by week and by day
+termcal --sample               # show sample events, and never read or change your calendars
 termcal calendars              # list the calendars, and show which ones are read-only
 ```
+
+| Key | Action |
+| --- | --- |
+| `h` `l` | The day before, and the next day |
+| `j` `k` | The next event, and the one before |
+| `[` `]` | The week before, and the next week |
+| `t` | Today |
+| `w` `d` | Week view, and day view |
+| `c` | The calendars: `space` shows or hides one |
+| `space` | Mark the event, or take the mark away |
+| `A` | Mark all visible events of the day |
+| `R` | Mark the instances of a recurring event between two dates |
+| `u` | Take all marks away |
+| `x` | Show the marked events, then `y` deletes them |
+| `r` | Read the calendars again |
+| `?` `q` | All keys, and quit |
+
+A delete removes only the marked instances of a recurring event. There is no undo in termcal. termcal cannot
+choose whether the calendar service notifies the guests of a deleted meeting.
+
+termcal changes the macOS Calendar app, and macOS sends the change to Google or to a different service at its next
+sync. In the same way, termcal shows a new Google event only after macOS gets it.
+
+### Access to the calendars
 
 The first run installs the EventKit helper in `~/Library/Application Support/termcal`, and macOS asks you to give
 termcal access to your calendars. To change the answer, go to System Settings > Privacy & Security > Calendars.

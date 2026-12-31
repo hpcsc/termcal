@@ -26,7 +26,12 @@ func newCommand() *cli.Command {
 	return &cli.Command{
 		Name:                  "termcal",
 		Version:               version.Current(),
+		Usage:                 "show your calendars by day and by week, and delete many events in one step",
 		EnableShellCompletion: true,
+		Flags: []cli.Flag{
+			&cli.BoolFlag{Name: "sample", Usage: "show sample events in place of your calendars"},
+		},
+		Action: openScreen,
 		Commands: []*cli.Command{
 			newCalendarsCommand(openEventKit),
 			newVersionCommand(),
